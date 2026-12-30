@@ -1,0 +1,274 @@
+# 1926 黑檀教堂 · 全球深夜电台
+# 尺寸单位：米；X 宽、Y 深（-Y 为正面）、Z 高
+units("m")
+
+# ---------- 材质 ----------
+ebony = (0.062, 0.048, 0.037)
+ebony_trim = (0.115, 0.084, 0.050)
+ebony_back = (0.040, 0.033, 0.027)
+brass = (0.80, 0.62, 0.32)
+brass_dark = (0.40, 0.29, 0.14)
+brass_bright = (0.95, 0.78, 0.45)
+dark = (0.050, 0.052, 0.048)
+void_dark = (0.012, 0.015, 0.013)
+green_glass = (0.025, 0.075, 0.052)
+gem = (0.10, 0.55, 0.44)
+
+def disc(r, h, x, y, z, segs=32) = cyl(r, h, segs=segs) | rot(90, 0, 0) | move(x, y, z)
+def ring(R, r, x, y, z) = torus(R, r, segs=64, rings=10) | rot(90, 0, 0) | move(x, y, z)
+def slab(w, h, r, x, z, d0, d1, segs=8) = rect2d(w, h, at=(x, z), r=r, segs=segs) | extrude2d(d0, d1, plane="xz")
+def stud(r, x, y, z) = sphere(r, segs=16, rings=8) | scale(1, 0.55, 1) | move(x, y, z)
+
+# ---------- 黑檀拱顶柜体 ----------
+_body2d = rect2d(0.50, 0.50, at=(0, 0.27), r=0.022, segs=8)
+  | union2d(ellipse2d(0.25, 0.14, at=(0, 0.50), segs=56))
+cabinet = _body2d
+  | extrude2d(-0.100, 0.100, plane="xz")
+  | bevel(outer_rim, 0.006, segs=2)
+  | mat("ebony", color=ebony, metallic=0.0, roughness=0.46)
+  | group("gothic/cabinet")
+
+# 正面深色嵌线框
+_rim2d = rect2d(0.472, 0.46, at=(0, 0.275), r=0.020, segs=8)
+  | union2d(ellipse2d(0.236, 0.128, at=(0, 0.50), segs=48))
+front_trim = _rim2d
+  | extrude2d(-0.106, -0.098, plane="xz")
+  | mat("ebony_trim", color=ebony_trim, metallic=0.15, roughness=0.40)
+  | group("gothic/cabinet")
+
+# 嵌线框黄铜乳钉
+frame_studs = [stud(0.0046, -0.214, -0.1074, 0.070), stud(0.0046, 0.214, -0.1074, 0.070),
+  stud(0.0046, -0.212, -0.1074, 0.452), stud(0.0046, 0.212, -0.1074, 0.452)]
+  | mat("spire_brass", color=brass_bright, metallic=0.95, roughness=0.24)
+  | group("gothic/cabinet")
+
+# ---------- 左：拱形喇叭舱 ----------
+_bay_out = rect2d(0.230, 0.345, at=(-0.118, 0.2275), r=0.010, segs=6)
+  | union2d(circle2d(0.115, at=(-0.118, 0.40), segs=48))
+speaker_frame = _bay_out
+  | extrude2d(-0.111, -0.100, plane="xz")
+  | bevel(outer_rim, 0.0015, segs=1)
+  | mat("brass_arch", color=brass, metallic=0.92, roughness=0.28)
+  | group("gothic/speaker")
+
+_bay_in = rect2d(0.212, 0.336, at=(-0.118, 0.232), r=0.008, segs=6)
+  | union2d(circle2d(0.106, at=(-0.118, 0.40), segs=48))
+speaker_cloth = _bay_in
+  | extrude2d(-0.113, -0.106, plane="xz")
+  | mat("speaker_cloth", color=(0.050, 0.055, 0.048), metallic=0.05, roughness=0.86)
+  | group("gothic/speaker")
+
+_bars = [slab(0.009, 0.46, 0.002, -0.200 + i * 0.0273, 0.265, -0.118, -0.112, segs=4) for i in range(7)]
+_bar_clip = _bay_in | extrude2d(-0.126, -0.104, plane="xz")
+grille_bars = _bars
+  | intersect(_bar_clip)
+  | mat("grille_brass", color=(0.86, 0.69, 0.37), metallic=0.95, roughness=0.26)
+  | group("gothic/speaker")
+
+# 玫瑰窗
+rose_glass = disc(0.058, 0.005, -0.118, -0.116, 0.352, segs=48)
+  | mat("rose_glass", color=(0.022, 0.060, 0.045), metallic=0.35, roughness=0.22,
+        emissive=(0.05, 0.16, 0.10), emissive_strength=0.35)
+  | group("gothic/rose")
+
+_spokes = [box(0.004, 0.005, 0.044) | move(0, 0, 0.041) | rot(0, i * 30, 0) | move(-0.118, -0.1205, 0.352) for i in range(12)]
+rose_spokes = _spokes
+  | mat("rose_brass", color=brass_bright, metallic=0.95, roughness=0.25)
+  | group("gothic/rose")
+
+_rings = [ring(0.060, 0.0042, -0.118, -0.1215, 0.352), ring(0.024, 0.0030, -0.118, -0.1225, 0.352)]
+rose_rings = _rings
+  | mat("rose_ring", color=brass_bright, metallic=0.96, roughness=0.24)
+  | group("gothic/rose")
+
+_gems = [sphere(0.0048, segs=14, rings=8) | move(-0.118 + 0.042 * sin(i * 30 * pi / 180), -0.1225, 0.352 + 0.042 * cos(i * 30 * pi / 180)) for i in range(12)]
+rose_gems = _gems
+  | mat("rose_gem", color=gem, metallic=0.4, roughness=0.2, emissive=(0.08, 0.45, 0.36), emissive_strength=0.7)
+  | group("gothic/rose")
+
+rose_hub = disc(0.015, 0.008, -0.118, -0.125, 0.352, segs=28)
+  | mat("rose_hub", color=brass_bright, metallic=1.0, roughness=0.2)
+  | group("gothic/rose")
+
+rose_hub_gem = sphere(0.0085, segs=20, rings=10) | scale(1, 0.7, 1) | move(-0.118, -0.131, 0.352)
+  | mat("rose_hub_gem", color=gem, metallic=0.35, roughness=0.18, emissive=(0.10, 0.55, 0.44), emissive_strength=0.9)
+  | group("gothic/rose")
+
+# 喇叭舱底部铭牌背板
+brand_back = slab(0.156, 0.036, 0.003, -0.118, 0.083, -0.120, -0.112)
+  | mat("brand_back", color=brass_dark, metallic=0.8, roughness=0.4)
+  | group("gothic/speaker")
+
+brand_plate = slab(0.148, 0.028, 0.002, -0.118, 0.083, -0.124, -0.119, segs=6)
+  | mat("brand_plate", color=(0.05, 0.07, 0.055), metallic=0.3, roughness=0.45)
+  | group("gothic/speaker")
+
+# ---------- 右：控制面板 ----------
+panel_back = slab(0.222, 0.456, 0.014, 0.112, 0.290, -0.107, -0.099)
+  | mat("panel_gold_rim", color=brass, metallic=0.9, roughness=0.32)
+  | group("gothic/panel")
+
+panel_dark = slab(0.210, 0.444, 0.011, 0.112, 0.290, -0.111, -0.104)
+  | mat("panel_dark", color=dark, metallic=0.22, roughness=0.58)
+  | group("gothic/panel")
+
+_ribs = [box(0.0016, 0.004, 0.430) | move(0.026 + i * 0.024, -0.111, 0.290) for i in range(8)]
+panel_ribs = _ribs
+  | mat("panel_rib", color=(0.085, 0.085, 0.075), metallic=0.4, roughness=0.5)
+  | group("gothic/panel")
+
+# 刻度窗
+dial_bezel = slab(0.196, 0.058, 0.012, 0.112, 0.468, -0.116, -0.109, segs=8)
+  | mat("dial_bezel", color=brass_bright, metallic=0.95, roughness=0.26)
+  | group("gothic/dial")
+
+dial_glass = slab(0.186, 0.048, 0.008, 0.112, 0.468, -0.119, -0.114, segs=6)
+  | mat("dial_glass_emerald", color=(0.020, 0.055, 0.040), metallic=0.2, roughness=0.2,
+        emissive=(0.10, 0.30, 0.18), emissive_strength=0.5)
+  | group("gothic/dial")
+
+dial_bezel_screws = [stud(0.0018, 0.0165, -0.1168, 0.4415), stud(0.0018, 0.2075, -0.1168, 0.4415),
+  stud(0.0018, 0.0165, -0.1168, 0.4945), stud(0.0018, 0.2075, -0.1168, 0.4945)]
+  | mat("dial_bezel", color=brass_bright, metallic=0.95, roughness=0.26)
+  | group("gothic/dial")
+
+# 观测窗
+night_bezel = slab(0.196, 0.141, 0.010, 0.112, 0.362, -0.115, -0.108, segs=8)
+  | mat("night_bezel", color=brass_bright, metallic=0.95, roughness=0.27)
+  | group("gothic/window")
+
+night_glass = slab(0.186, 0.131, 0.006, 0.112, 0.362, -0.118, -0.113, segs=6)
+  | mat("night_glass", color=(0.030, 0.050, 0.085), metallic=0.2, roughness=0.16,
+        emissive=(0.06, 0.10, 0.20), emissive_strength=0.75)
+  | group("gothic/window")
+
+night_bezel_screws = [stud(0.0018, 0.0165, -0.1158, 0.2945), stud(0.0018, 0.2075, -0.1158, 0.2945),
+  stud(0.0018, 0.0165, -0.1158, 0.4295), stud(0.0018, 0.2075, -0.1158, 0.4295)]
+  | mat("night_bezel", color=brass_bright, metallic=0.95, roughness=0.27)
+  | group("gothic/window")
+
+# 电台铭条
+station_plate = slab(0.186, 0.036, 0.003, 0.112, 0.258, -0.116, -0.110, segs=6)
+  | mat("station_plate_gothic", color=(0.03, 0.05, 0.04), metallic=0.25, roughness=0.55)
+  | group("gothic/window")
+
+# 大调谐旋钮
+knob_rose = disc(0.064, 0.008, 0.066, -0.114, 0.150, segs=64)
+  | mat("knob_rose_dark", color=(0.065, 0.068, 0.062), metallic=0.55, roughness=0.44)
+  | group("gothic/knob")
+
+_ticks = [box(0.0024, 0.005, 0.011) | move(0, 0, 0.058) | rot(0, i * 15, 0) | move(0.066, -0.120, 0.150) for i in range(24)]
+dial_ticks_static = _ticks
+  | mat("knob_tick", color=brass_bright, metallic=0.95, roughness=0.26)
+  | group("gothic/knob")
+
+knob_spin_grip = gear(44, m=0.0021, h=0.026) | rot(90, 0, 0) | move(0.066, -0.130, 0.150)
+  | mat("knob_grip_brass", color=(0.40, 0.30, 0.16), metallic=0.85, roughness=0.34)
+  | group("gothic/knob")
+
+knob_cap = disc(0.026, 0.010, 0.066, -0.146, 0.150, segs=40)
+  | mat("knob_cap_brass", color=brass_bright, metallic=1.0, roughness=0.2)
+  | group("gothic/knob")
+
+knob_cap_ring = ring(0.028, 0.0028, 0.066, -0.149, 0.150)
+  | mat("knob_cap_ring", color=brass_dark, metallic=0.95, roughness=0.3)
+  | group("gothic/knob")
+
+knob_cap_grooves = [ring(0.018, 0.0008, 0.066, -0.1513, 0.150), ring(0.011, 0.0008, 0.066, -0.1513, 0.150)]
+  | mat("knob_cap_ring", color=brass_dark, metallic=0.95, roughness=0.3)
+  | group("gothic/knob")
+
+knob_cap_gem = sphere(0.0042, segs=20, rings=10) | scale(1, 0.55, 1) | move(0.066, -0.1526, 0.150)
+  | mat("rose_hub_gem", color=gem, metallic=0.35, roughness=0.18, emissive=(0.10, 0.55, 0.44), emissive_strength=0.9)
+  | group("gothic/knob")
+
+knob_pointer = box(0.036, 0.004, 0.0052) | move(0.046, -0.1515, 0.150)
+  | mat("pointer_gold", color=(0.96, 0.78, 0.40), metallic=0.4, roughness=0.26,
+        emissive=(1.0, 0.66, 0.24), emissive_strength=0.8)
+  | group("gothic/knob")
+
+# 电源开关
+switch_plate = slab(0.036, 0.052, 0.006, 0.163, 0.132, -0.114, -0.108, segs=6)
+  | mat("switch_plate_brass", color=brass, metallic=0.92, roughness=0.3)
+  | group("gothic/controls")
+
+switch_well = slab(0.020, 0.034, 0.004, 0.163, 0.132, -0.118, -0.112, segs=6)
+  | mat("switch_well", color=void_dark, metallic=0.2, roughness=0.72)
+  | group("gothic/controls")
+
+switch_lever = box(0.010, 0.010, 0.018) | move(0.163, -0.124, 0.132)
+  | mat("switch_lever_brass", color=brass_bright, metallic=1.0, roughness=0.24)
+  | group("gothic/controls")
+
+switch_screws = [stud(0.0018, 0.150, -0.1146, 0.111), stud(0.0018, 0.176, -0.1146, 0.111),
+  stud(0.0018, 0.150, -0.1146, 0.153), stud(0.0018, 0.176, -0.1146, 0.153)]
+  | mat("switch_plate_brass", color=brass, metallic=0.92, roughness=0.3)
+  | group("gothic/controls")
+
+power_text = text3d("POWER", height=0.0058, depth=0.0010) | rot(90, 0, 0) | move(0.154, -0.1118, 0.170)
+  | mat("ink_gold", color=(0.78, 0.64, 0.36), metallic=0.3, roughness=0.55)
+  | group("gothic/controls")
+
+signal_text = text3d("SIGNAL", height=0.0058, depth=0.0010) | rot(90, 0, 0) | move(0.194, -0.1118, 0.170)
+  | mat("ink_gold", color=(0.78, 0.64, 0.36), metallic=0.3, roughness=0.55)
+  | group("gothic/controls")
+
+_b1 = box(0.0044, 0.005, 0.008) | move(0.180, -0.113, 0.118)
+_b2 = box(0.0044, 0.005, 0.013) | move(0.188, -0.113, 0.1205)
+_b3 = box(0.0044, 0.005, 0.018) | move(0.196, -0.113, 0.123)
+_b4 = box(0.0044, 0.005, 0.013) | move(0.204, -0.113, 0.1205)
+_b5 = box(0.0044, 0.005, 0.008) | move(0.212, -0.113, 0.118)
+signal_bars = [_b1, _b2, _b3, _b4, _b5]
+  | mat("signal_bars", color=brass_bright, metallic=0.9, roughness=0.3,
+        emissive=(0.75, 0.5, 0.16), emissive_strength=0.4)
+  | group("gothic/controls")
+
+# ---------- 顶部尖塔与玫瑰轮 ----------
+spire_stem = box(0.016, 0.018, 0.030) | move(0, -0.098, 0.628)
+  | mat("spire_stem_brass", color=brass, metallic=0.9, roughness=0.3)
+  | group("gothic/spire")
+
+spire_cone = cone(0.011, 0.0015, 0.075, segs=20) | move(0, -0.104, 0.700)
+  | mat("spire_brass", color=brass_bright, metallic=0.95, roughness=0.24)
+  | group("gothic/spire")
+
+_ws = [ring(0.028, 0.0044, 0, -0.110, 0.665), ring(0.010, 0.0024, 0, -0.111, 0.665)]
+wheel_rings = _ws
+  | mat("spire_brass", color=brass_bright, metallic=0.95, roughness=0.24)
+  | group("gothic/spire")
+
+_wspokes = [box(0.0030, 0.004, 0.024) | move(0, 0, 0.022) | rot(0, i * 45, 0) | move(0, -0.1105, 0.665) for i in range(8)]
+wheel_spokes = _wspokes
+  | mat("spire_brass", color=brass, metallic=0.92, roughness=0.28)
+  | group("gothic/spire")
+
+wheel_hub = disc(0.0075, 0.006, 0, -0.113, 0.665, segs=24)
+  | mat("wheel_hub", color=gem, metallic=0.35, roughness=0.2, emissive=(0.10, 0.50, 0.40), emissive_strength=0.8)
+  | group("gothic/spire")
+
+# ---------- 背面 ----------
+back_board = slab(0.436, 0.480, 0.020, 0, 0.300, 0.098, 0.112, segs=8)
+  | mat("ebony_back", color=ebony_back, metallic=0.0, roughness=0.6)
+  | group("gothic/back")
+
+_vents = [slab(0.260, 0.007, 0.003, -0.020, 0.180 + i * 0.026, 0.112, 0.116, segs=4) for i in range(8)]
+back_vents = _vents
+  | mat("vent_shadow", color=void_dark, metallic=0.1, roughness=0.85)
+  | group("gothic/back")
+
+back_label = slab(0.106, 0.030, 0.004, 0.130, 0.128, 0.112, 0.119, segs=6)
+  | mat("back_label_brass", color=brass_dark, metallic=0.85, roughness=0.42)
+  | group("gothic/back")
+
+back_text = text3d("NIGHT RADIO", height=0.010, depth=0.0012) | rot(90, 180, 0) | move(0.130, 0.121, 0.128)
+  | mat("back_ink", color=(0.10, 0.075, 0.035), metallic=0.2, roughness=0.6)
+  | group("gothic/back")
+
+# ---------- 底部脚垫 ----------
+_f1 = cyl(0.017, 0.018, segs=24) | move(-0.185, -0.060, 0.010)
+_f2 = cyl(0.017, 0.018, segs=24) | move(0.185, -0.060, 0.010)
+_f3 = cyl(0.017, 0.018, segs=24) | move(-0.185, 0.060, 0.010)
+_f4 = cyl(0.017, 0.018, segs=24) | move(0.185, 0.060, 0.010)
+feet = [_f1, _f2, _f3, _f4]
+  | mat("rubber_feet", color=(0.030, 0.028, 0.025), metallic=0.0, roughness=0.82)
+  | group("gothic/base")

@@ -1,0 +1,10 @@
+[
+  ["tap", "#knob"],
+  ["key", "ArrowRight"],
+  ["see", "#stationName", "佛山电台真爱946"],
+  ["key", "End"],
+  ["see", "#stationName", "La 100 99.9"],
+  ["key", "Home"],
+  ["see", "#stationName", "CNR-1 中国之声"],
+  ["see", "#knob"]
+]

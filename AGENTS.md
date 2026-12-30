@@ -1,0 +1,76 @@
+# 全球深夜电台（radio）
+
+## 定位与状态
+
+- 纯静态单页，无构建、无框架；8 套年代皮肤 + 19 路网络电台 + 实时天气/月相。
+- 8 套皮肤全部接入 3D 整机：`models/<name>.sculta` → Sculta 导出 GLB → `tools/pack-model.mjs` 生成内嵌 `assets/models/<name>.glb.js` → `assets/radio3d.js` 按当前 `html[data-skin]` 渲染。
+- 当前验证基线（2026-12-30）：`check-3d` 8 套桌面交互 + 移动端全绿；`check-file` 8 套 `file://` 全绿；`check-skins` / `check-input` / `measure golden` 通过。
+- 页面运行时不引入构建工具；Three.js 走 `index.html` importmap 指向 npmmirror：`https://registry.npmmirror.com/three/0.169.0/files/`（`three` 与 `three/addons/`）。
+- 页面入口：`index.html` + `app.js` + `styles.css`（基础机身与 3D 覆盖层）+ `skins.css`（换肤面板与其余皮肤）。
+
+## 模型对应
+
+| skin | Sculta 源 | 导出/打包名 | 内嵌全局变量 |
+| --- | --- | --- | --- |
+| `gothic` | `models/gothic-1926.sculta` | `gothic-1926` | `__RADIO_GLB_GOTHIC_1926__` |
+| `golden` | `models/golden-1938.sculta` | `golden-1938` | `__RADIO_GLB_GOLDEN_1938__` |
+| `seafoam` | `models/seafoam-1958.sculta` | `seafoam-1958` | `__RADIO_GLB_SEAFOAM_1958__` |
+| `space` | `models/space-1968.sculta` | `space-1968` | `__RADIO_GLB_SPACE_1968__` |
+| `neon` | `models/neon-1984.sculta` | `neon-1984` | `__RADIO_GLB_NEON_1984__` |
+| `clear` | `models/clear-1996.sculta` | `clear-1996` | `__RADIO_GLB_CLEAR_1996__` |
+| `alu` | `models/alu-2014.sculta` | `alu-2014` | `__RADIO_GLB_ALU_2014__` |
+| `prism` | `models/prism-2024.sculta` | `prism-2024` | `__RADIO_GLB_PRISM_2024__` |
+
+- Sculta 源：Z-up、米制、正面 `-Y`；GLB：three.js Y-up、正面 `+Z`。各台宽高深不同（如 alu 0.80m 宽、prism 近方形），运行时以 GLB 实际 `Box3` 与采样顶点计算 `TARGET` / `FIT_POINTS`，勿写死 golden 坐标。
+- 每台 `.sculta` 均以 `--scene --strict` 导出为多部件水密模型；只允许出现 `bevel clamped` 类无害警告。
+
+## 3D 接入约定
+
+- `#view3dToggle` 在所有皮肤下都显示；点击打开**当前皮肤**的 3D 模型；`?view=3d` 可直接打开；`html[data-view="3d"]` 时隐藏 `.radio`，显示 `#radio3d`。
+- `assets/radio3d.js` 用一个 renderer/scene/camera。`MODELS` 按 skin 注册：模型 `file`/`global`、加载文案、灯光、开关行程与自发光（`leverTravel/leverOn/leverOff/signalOn/signalOff`）、铭牌宽高比（`brandAspect/stationAspect`）、PBR 参数、刻度盘与铭牌配色主题、`glow`。
+- `loadModelData(cfg)` 按当前 `data-skin` 懒加载 `assets/models/<file>.glb.js`，按文件缓存；脚本只插入一次。`setupModel()` 应用每套材质与控件引用；`disposeModel()` 释放旧几何/材质/纹理。
+- 3D 状态下切换皮肤：`app.js` 派发 `nightradio:skin` → `radio3d.js` 调 `switchSkin()` 实时替换为对应模型，**保持 3D、不退回 2D、不重建 renderer**。`getState().skin/targetSkin/model` 可读当前已加载模型。
+- 材质：`gothic/golden/seafoam/space/neon/clear/alu/prism` 都按各自 GLB 原材质；**只有 `golden`（`cfg.wood === true`）** 做胡桃木盒式 UV 与织纹喇叭布覆盖。`dial_glass`/`night_glass`/`station_plate`/`brand_plate` 用平面归一化 UV + Canvas 纹理，配色取 `MODELS[skin].dial` 与 `PLATE`（`gothic/golden/seafoam/space/neonBrand/neonStation/clear/alu/prismBrand/prismStation`）。
+- 材质细节：`assets/radio3d.js` 内置程序化材质管线（不依赖外部贴图，`file://` 可用）。`makeStudioEnvironment()` 生成暗色摄影棚 + 多块柔光箱/条形灯/轮廓灯 PMREM，替代 `RoomEnvironment`，`scene.environmentIntensity = 0.68`；`detailCanvases(kind)` / `getDetailTexture()` / `setDetail()` 以 CanvasTexture 生成拉丝金属 `brushed`、微颗粒 `grain`、皮革 `leather`、织物 `weave`、金属包浆 `patina`、锥盆纸纤 `paper`、乌木 `ebony` 的 map / roughness / bump；`finishMaterials(meshes, cfg)` 在模型加载后按部件名重置真实 PBR：镀铬/亮银 `metalness 1 / roughness 0.1~0.24`、黄铜/铜 `0.96 / 0.2~0.36 + patina`、拉丝铝 `0.93 / 0.3~0.42 + brushed`、皮革 `roughness 0.56 + leather`、喇叭布 `roughness 0.95 + weave`、橡胶/开关槽 `roughness 0.84~0.9 + grain`、塑料壳/胶木按光泽 `0.28~0.56 + grain`。`dial_glass/night_glass/station_plate/brand_plate` 提前跳过保持哑光丝印；`walnut` 继续走专用木纹 UV，不被 grain 覆盖。共享纹理走 `detailTextureCache`，`finishMaterials()` 开头与 `disposeModel()` 时清空。
+- 模型实体硬件细节（2026-12-30）：8 台 `.sculta` 均追加了贴合机身的实体件并重导 GLB——`golden` 黄铜嵌线、面板/刻度/铭牌/开关螺丝、旋钮中心同心车纹；`gothic` 柜体嵌线黄铜乳钉、刻度/观测窗乳钉、旋钮宝石盖与同心纹、开关螺丝；`seafoam` 正面镀铬包边铆钉、喇叭/窗/开关螺丝、旋钮金属箍、提手金属束带、脚垫金属箍；`space` 喇叭/窗/开关螺丝、旋钮玫瑰盘金属边、顶部散热镀铬压条、天线金属箍；`neon` 左右面板/开关螺丝、旋钮金属箍、提手橡胶握把、天线金属箍；`clear` 面板四角拆分为 `panel_screw_bl/br/rm/ru`、旋钮同心纹、LED 金属圈、顶部散热槽；`alu` 喇叭/刻度/观测窗金属光环、旋钮玫瑰盘细边、电源开关橙色装饰环、脚垫金属箍、顶部散热槽；`prism` PCB 细走线/SMD 焊盘/丝印、旋钮同心纹、顶壳黄铜螺丝与螺丝槽、顶部散热槽。
+- 实时数据源：`#frequency`、`.station-pin`、`#cityName`、`#timePeriod`、`#localClock`、`#weatherTemp`、`#weatherDesc`、`#moonName`、`#stationName`、`#nightScene[data-rain|data-day]`；`radio3d.js` 每 420ms 轮询刷新纹理与指针。
+- 交互：空白拖动直接改 `view.az/pol`（无缓动、无 idle sway，拖拽中 `az===taz`）；滚轮/双指/`+` `-` 缩放；双击空白或 `Home`/`0` 复位；方向键旋转；空格或点击 `switch_plate|switch_well|switch_lever` 开关机；拖动所有 `knob_*` 网格调台（`knob_pointer` 以 `knob_rose` 中心为轴绕 Z 旋转；按投影圆心算角度增量，拖动中 `NightRadio.tunePreview()`，松手 `NightRadio.tuneCommit()`）。`Space` 需 canvas 先获焦（`pointerdown` 已 `canvas.focus()`）。
+- 电源同步：`syncPower()` 只在 `#soundButton[data-state="on"]` 时把拨杆移到 `cfg.leverTravel`、杆自发光 `cfg.leverOn`、信号柱 `cfg.signalOn`；`off`/`error` 回落 `0` / `cfg.leverOff` / `cfg.signalOff`。开关位置由 `switch_lever` 包围盒实时投影，不写死屏幕坐标。
+- 全屏/相机：`#radio3d` 是 `position: fixed; inset: 0; height: 100dvh` 覆盖层；`#radio3dFullscreen` 调原生 Fullscreen API（全屏中 `#viewDock`/`#skinDock` 不可见，靠浮层「退出全屏」或 Esc）。相机由 `orbitFit(az, pol)` 对当前模型 `FIT_POINTS` 逐点求最小安全距离（`FIT_MARGIN_X=0.93 / FIT_MARGIN_Y=0.88`），极角 `[1.05, 1.5]`、缩放 `[0.68, 1.85]`。
+- API：`app.js` 暴露 `window.NightRadio = { getState, togglePower, setPower, stepStation, tunePreview, tuneCommit }`；`radio3d.js` 暴露 `window.Radio3D = { show, hide, resetView, locate(), getState() }`。`getState()` 返回 `on/ready/loading/skin/targetSkin/model/power/powerKey/leverX/leverTravel/signalEmissive/pointerRot/view`；`locate()` 返回当前模型旋钮/开关投影坐标与 canvas rect，供验收脚本用。
+
+## 命令与验证
+
+- 重建任一模型（以 `alu-2014` 为例）：
+
+```powershell
+npx -y sculta-3d eval --scene --strict --out models/alu-2014.glb --render models/alu-2014-preview.png --view iso --size 1024 models/alu-2014.sculta
+node tools/pack-model.mjs alu-2014
+```
+
+- 8 套批量截图：`node work/shot-3d.mjs`（可跟 `seafoam prism` 指定），输出 `work/3d/<skin>.png`。
+- 模型几何审计：`node work/audit-models.mjs`（`--dump` 可输出全部包围盒到 `work/audit-dump.txt`）。直接读 GLB：非凸出件超出机身 XZ 边界 ≤0.5mm；`knob↔dial`、`knob↔station_plate`、`knob↔POWER/SIGNAL`、`POWER↔SIGNAL` 均 ≥4mm；标签↔`station_plate` ≥3mm；`knob↔window` ≥1.5mm；标签不被面板遮挡且与开关/信号柱对中（LED 可在信号柱旁）。审计 `EXTERIOR` 白名单已覆盖合法外凸件：`^antenna_`、`^handle_`、`^feet($|_)`、`^foot_`、`^legs$`、`^spire_`、`^wheel_`、`^top_bar_`、`^top_vent`、`^top_bolt`、`^top_screw`；新增此类件须沿用这些前缀，否则会被误判越界。改任何 `.sculta` 后必须重跑并全绿。
+- 3D 全量回归：`node work/check-3d.mjs`（8 套桌面 1440×960 + 移动端 390×844：全屏布局、实时数据同步、电源开关、旋钮拖动、跟手旋转/无漂移/极角、原生全屏、返回 2D 再打开、3D 中实时换肤；截图写 `work/3d/desktop-*|side-*|live-*|mobile-*`）。
+- `file://` 回归：`node work/check-file.mjs`（可跟单个 skin），验证 8 套内嵌模型、字体与无网络失败，截图写 `work/3d/file-*.png`。
+- 其它回归：`node work/check-skins.mjs`、`node work/check-input.mjs`、`node work/measure.mjs golden`。
+- 本地 5173：`python -m http.server 5173 --bind 127.0.0.1 --directory .`；入口 `http://127.0.0.1:5173/index.html?skin=prism&view=3d`。
+
+## 已知坑
+
+- Sculta 注释只能用 `#`，`//` 是整除运算符；被裁剪/相交的辅件（如 `_ray_clip`、`_weave_clip`）先 `rect2d` 建二维轮廓，再 `extrude2d`/`intersect`；`bevel` 过宽会被边界夹紧并 WARN。
+- 模型部件命名是运行时契约：`knob_*` 全部可拾取，`knob_rose` 定指针轴心，`knob_pointer` 独立旋转，`switch_lever` 定位开关并做位移，`switch_plate/switch_well` 与 `knob_*` 共用拾取；`signal_bars`、`dial_glass`、`night_glass`、`station_plate`、`brand_plate` 缺一不可。
+- 改模型尺寸后同步改 `MODELS[skin]`：`brandAspect/stationAspect` 与亮度/材质。几何基线（2026-12-30 审计修复）：neon 右下三条彩条必须左移到 `x=0.266/0.298/0.330`，否则超右边界约 4mm；clear 的 `POWER/SIGNAL` 文字下移到 `y=-0.0933`，否则被 `front_panel`（`y=-0.092..-0.085`）整块埋住；gothic `POWER/SIGNAL` 文字在 `x=0.154/0.194`、字高 `0.0058`，再宽会贴旋钮；seafoam 旋钮组整体下移到 `z=0.236`、space 到 `z=0.199`、prism 到 `z=0.080`，避免与刻度盘/观测窗挤压；alu `power_text x=0.2075` 且 `power_text/signal_text` 用 `ink` 材质。`golden` 的 `station_plate` 与 `night_bezel` 约 6mm 层叠是原设计。
+- 刻度玻璃必须哑光丝印质感：`dial_glass` 用 `dialPbr [0.03, 0.62~0.66]`、`dialEnv 0.08~0.10`；seafoam 浅奶油刻度另压暗（`dialTint [0.04,0.04,0.035]`、`dialEmissive 0.95`、`dialPbr [0,0.96]`、`dialEnv 0.10`）。`metalness` 或 `dialEnv` 调高、`roughness` 调低都会让主光 + 室内环境贴图在刻度盘上打出大块高光带洗掉数字。`night_glass` 保持 `metalness 0.08 / roughness 0.36 / envMapIntensity 0.32` 的轻微玻璃感即可。
+- 其它配色/版式细节：prism 电台条已缩小上移避开旋钮；alu 电台铭条为 0.238×0.028、`stationAspect 8.5`、深字 `#1e2124`、`stationPbr [0.38,0.42]`，再缩会看不清且与 POWER 视觉相撞；golden 铭条 `stationAspect 7.07`、`brandAspect 4.58`。
+- 木纹 UV 盒式范围必须落在同一贴图周期（当前 `offset=(0.5,0.3)` 配 RepeatWrapping），否则侧面接缝；别改回镜像平铺。
+- 相机不能退回固定距离公式；改模型凸出部件或 FOV 后确认 `FIT_POINTS` 由 GLB 顶点动态生成且覆盖旋钮/提手等最高最低点。地面阴影灯 `shadow.camera` 必须覆盖 ±1.15，否则阴影被视锥切出黑块。
+- 旋钮拖动角度以「按下点距中心 >8px 时的角度」或首个有效移动角度为参考，避免按在圆心附近时 `atan2(0,0)` 跳变；`<6px` 移动忽略。`pointerRot = -(dialPos - 0.154) * 4.712`，供指针与调台同步。
+- 音频在 2D 点电台台标或 3D 拖旋钮松手后都可能自动开机；验收脚本测 3D 开关前要先把 `#soundButton[data-state]` 弄回 `off`，否则第一次点击其实是「关机」。
+- 模型数据较大（golden `.glb.js` 约 2.8MB，其余 1.0–1.6MB），保持首次点 3D 才加载；3D 内换肤只加载目标 `.glb.js`。`tools/pack-model.mjs` 默认名仍是 golden，打包其它 skin 必须显式传 `<name>`。
+- CDN 实测（杭州）：npmmirror 100–400ms、CORS 回显 Origin（含 `null`，`file://` 可加载）；jsDelivr 主域/fastly 超时；BootCDN/Staticfile 约 5s，不要换回去。
+- `file://` 下不要给本地字体加 `<link rel="preload" ... crossorigin>`：不透明 origin 会让 Chrome 报 `ERR_FAILED`；字体走 CSS `@font-face` 正常加载。
+- `work/*.mjs` 用的 `tab.evaluate(fn, arg)` 只接收一个参数（`browser.mjs` 用 `JSON.stringify(arg)` 调用）；多值传对象。脚本 `finally` 里直接 `process.exit` 会吞异常，需先 `catch` 打印。
+
+## 待办
+
+- 可选：3D 面板接入雨夜冷光联动；镜头进入动画与更细的材质微调（不阻塞当前 8 套交付）。

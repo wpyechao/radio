@@ -1,0 +1,205 @@
+# 2014 极简铝白 · 全球深夜电台
+# 尺寸单位：米；X 宽、Y 深（-Y 为正面）、Z 高
+units("m")
+
+# ---------- 材质 ----------
+alu = (0.80, 0.79, 0.74)
+alu_hi = (0.88, 0.87, 0.83)
+alu_mid = (0.68, 0.67, 0.62)
+alu_dark = (0.42, 0.42, 0.39)
+fabric = (0.83, 0.81, 0.74)
+fabric_rib = (0.74, 0.72, 0.65)
+black_glass = (0.014, 0.016, 0.018)
+graphite = (0.10, 0.11, 0.12)
+orange = (0.98, 0.45, 0.16)
+ink = (0.30, 0.30, 0.28)
+ink_soft = (0.46, 0.45, 0.42)
+green = (0.40, 0.90, 0.45)
+silver_knurl = (0.84, 0.85, 0.86)
+void_dark = (0.008, 0.010, 0.012)
+
+def disc(r, h, x, y, z, segs=40) = cyl(r, h, segs=segs) | rot(90, 0, 0) | move(x, y, z)
+def ring(R, r, x, y, z) = torus(R, r, segs=64, rings=10) | rot(90, 0, 0) | move(x, y, z)
+def slab(w, h, r, x, z, d0, d1, segs=10) = rect2d(w, h, at=(x, z), r=r, segs=segs) | extrude2d(d0, d1, plane="xz")
+
+# ---------- 阳极铝机身 ----------
+_shell2d = rect2d(0.80, 0.36, at=(0, 0.192), r=0.020, segs=12)
+cabinet = _shell2d
+  | extrude2d(-0.0625, 0.0625, plane="xz")
+  | bevel(outer_rim, 0.008, segs=3)
+  | mat("anodized_alu", color=alu, metallic=0.62, roughness=0.40)
+  | group("alu/cabinet")
+
+# ---------- 左：织物喇叭面 ----------
+speaker_frame = slab(0.293, 0.334, 0.015, -0.243, 0.189, -0.067, -0.060, segs=10)
+  | mat("fabric_recess_frame", color=alu_mid, metallic=0.65, roughness=0.36)
+  | group("alu/speaker")
+
+speaker_halo = slab(0.296, 0.335, 0.017, -0.243, 0.189, -0.0662, -0.0612, segs=12)
+  | mat("bezel_alu", color=alu_hi, metallic=0.75, roughness=0.3)
+  | group("alu/speaker")
+
+speaker_cloth = slab(0.285, 0.326, 0.012, -0.243, 0.189, -0.0695, -0.064, segs=10)
+  | mat("speaker_fabric", color=fabric, metallic=0.02, roughness=0.9)
+  | group("alu/speaker")
+
+# 斜纹织物压线（裁剪进喇叭面）
+_weave_clip = rect2d(0.281, 0.322, at=(-0.243, 0.189), r=0.011, segs=8)
+  | extrude2d(-0.0718, -0.0688, plane="xz")
+_weave_a = [box(0.420, 0.0018, 0.0013) | rot(0, -30, 0) | move(-0.243, -0.0702, 0.189 - 0.18 + i * 0.020) for i in range(19)]
+weave_ribs = _weave_a
+  | intersect(_weave_clip)
+  | mat("weave_rib", color=fabric_rib, metallic=0.04, roughness=0.88)
+  | group("alu/speaker")
+
+_weave_b = [box(0.420, 0.0014, 0.0010) | rot(0, 30, 0) | move(-0.243, -0.0698, 0.189 - 0.18 + i * 0.030) for i in range(13)]
+weave_cross = _weave_b
+  | intersect(_weave_clip)
+  | mat("weave_cross", color=(0.79, 0.77, 0.70), metallic=0.04, roughness=0.9)
+  | group("alu/speaker")
+
+brand_plate = slab(0.112, 0.017, 0.0025, -0.243, 0.040, -0.0715, -0.0688, segs=6)
+  | mat("brand_plate_alu", color=alu_hi, metallic=0.6, roughness=0.35)
+  | group("alu/speaker")
+
+# ---------- 右上：黑玻璃刻度 ----------
+dial_bezel = slab(0.461, 0.117, 0.016, 0.1515, 0.304, -0.0685, -0.0625, segs=12)
+  | mat("bezel_alu", color=alu_mid, metallic=0.75, roughness=0.3)
+  | group("alu/dial")
+
+dial_halo = slab(0.464, 0.120, 0.018, 0.1515, 0.304, -0.0664, -0.0615, segs=14)
+  | mat("bezel_alu", color=alu_hi, metallic=0.75, roughness=0.3)
+  | group("alu/dial")
+
+dial_glass = slab(0.449, 0.105, 0.012, 0.1515, 0.304, -0.0708, -0.066, segs=12)
+  | mat("dial_glass_oled", color=black_glass, metallic=0.3, roughness=0.12,
+        emissive=(0.03, 0.035, 0.04), emissive_strength=0.3)
+  | group("alu/dial")
+
+# ---------- 观测窗 ----------
+night_bezel = slab(0.281, 0.186, 0.018, 0.055, 0.151, -0.0685, -0.0625, segs=12)
+  | mat("bezel_alu", color=alu_mid, metallic=0.75, roughness=0.3)
+  | group("alu/window")
+
+night_halo = slab(0.284, 0.189, 0.020, 0.055, 0.151, -0.0664, -0.0615, segs=14)
+  | mat("bezel_alu", color=alu_hi, metallic=0.75, roughness=0.3)
+  | group("alu/window")
+
+night_glass = slab(0.269, 0.174, 0.014, 0.055, 0.151, -0.0708, -0.066, segs=12)
+  | mat("night_glass", color=(0.030, 0.045, 0.075), metallic=0.2, roughness=0.16,
+        emissive=(0.06, 0.09, 0.18), emissive_strength=0.7)
+  | group("alu/window")
+
+station_plate = slab(0.238, 0.028, 0.003, 0.050, 0.038, -0.0655, -0.0625, segs=6)
+  | mat("station_plate_alu", color=(0.82, 0.81, 0.76), metallic=0.55, roughness=0.36)
+  | group("alu/window")
+
+# ---------- 大调谐旋钮 ----------
+knob_rose = disc(0.065, 0.006, 0.295, -0.0665, 0.1525, segs=64)
+  | mat("knob_rose_alu", color=(0.80, 0.80, 0.76), metallic=0.8, roughness=0.26)
+  | group("alu/knob")
+
+knob_rose_rim = ring(0.0658, 0.0016, 0.295, -0.0692, 0.1525)
+  | mat("knob_cap_silver", color=alu_hi, metallic=0.9, roughness=0.22)
+  | group("alu/knob")
+
+knob_rose_inner = disc(0.056, 0.004, 0.295, -0.0695, 0.1525, segs=56)
+  | mat("knob_rose_inner", color=(0.71, 0.71, 0.67), metallic=0.75, roughness=0.3)
+  | group("alu/knob")
+
+_ticks = [box(0.0020, 0.003, 0.0075) | move(0, 0, 0.052) | rot(0, i * 15, 0) | move(0.295, -0.0712, 0.1525) for i in range(24)]
+dial_ticks_static = _ticks
+  | mat("knob_tick_dark", color=(0.17, 0.18, 0.19), metallic=0.4, roughness=0.45)
+  | group("alu/knob")
+
+knob_grip = gear(48, m=0.0020, h=0.022) | rot(90, 0, 0) | move(0.295, -0.082, 0.1525)
+  | mat("knob_grip_silver", color=silver_knurl, metallic=0.95, roughness=0.22)
+  | group("alu/knob")
+
+knob_rings = [ring(0.036, 0.0018, 0.295, -0.0945, 0.1525), ring(0.024, 0.0016, 0.295, -0.0952, 0.1525)]
+  | mat("knob_ring_alu", color=alu_dark, metallic=0.85, roughness=0.3)
+  | group("alu/knob")
+
+knob_cap = disc(0.014, 0.008, 0.295, -0.098, 0.1525, segs=40)
+  | mat("knob_cap_silver", color=alu_hi, metallic=0.9, roughness=0.22)
+  | group("alu/knob")
+
+knob_cap_dot = disc(0.0048, 0.004, 0.295, -0.102, 0.1525, segs=24)
+  | mat("knob_cap_dot_orange", color=orange, metallic=0.3, roughness=0.3, emissive=(0.8, 0.3, 0.08), emissive_strength=0.55)
+  | group("alu/knob")
+
+knob_cap_ring = ring(0.0095, 0.0014, 0.295, -0.1018, 0.1525)
+  | mat("knob_cap_ring_alu", color=alu_dark, metallic=0.85, roughness=0.3)
+  | group("alu/knob")
+
+knob_pointer = box(0.020, 0.003, 0.0036) | move(0.295 - 0.043, -0.0975, 0.1525)
+  | mat("pointer_orange", color=orange, metallic=0.2, roughness=0.3, emissive=(0.95, 0.40, 0.12), emissive_strength=0.95)
+  | group("alu/knob")
+
+# ---------- 电源与信号 ----------
+switch_plate = ring(0.0125, 0.0018, 0.2075, -0.0665, 0.0366)
+  | mat("switch_plate_alu", color=alu_dark, metallic=0.8, roughness=0.3)
+  | group("alu/controls")
+
+switch_accent = ring(0.0152, 0.0010, 0.2075, -0.0666, 0.0366)
+  | mat("accent_orange", color=orange, metallic=0.2, roughness=0.3, emissive=(0.9, 0.35, 0.1), emissive_strength=0.4)
+  | group("alu/controls")
+
+switch_well = disc(0.0112, 0.004, 0.2075, -0.0675, 0.0366, segs=28)
+  | mat("switch_well", color=void_dark, metallic=0.2, roughness=0.72)
+  | group("alu/controls")
+
+switch_lever = box(0.0095, 0.006, 0.013) | move(0.2035, -0.0705, 0.0366)
+  | mat("switch_lever_alu", color=alu_hi, metallic=0.7, roughness=0.26, emissive=(0.9, 0.9, 0.86), emissive_strength=0.1)
+  | group("alu/controls")
+
+power_text = text3d("POWER", height=0.0044, depth=0.0007) | rot(90, 0, 0) | move(0.2075, -0.0628, 0.058)
+  | mat("ink_alu", color=ink, metallic=0.1, roughness=0.6)
+  | group("alu/controls")
+
+signal_text = text3d("SIGNAL", height=0.0044, depth=0.0007) | rot(90, 0, 0) | move(0.333, -0.0628, 0.055)
+  | mat("ink_alu", color=ink, metallic=0.1, roughness=0.6)
+  | group("alu/controls")
+
+_b1 = box(0.0026, 0.004, 0.005) | move(0.360, -0.064, 0.0315)
+_b2 = box(0.0026, 0.004, 0.008) | move(0.365, -0.064, 0.033)
+_b3 = box(0.0026, 0.004, 0.012) | move(0.370, -0.064, 0.035)
+_b4 = box(0.0026, 0.004, 0.008) | move(0.375, -0.064, 0.033)
+_b5 = box(0.0026, 0.004, 0.005) | move(0.380, -0.064, 0.0315)
+signal_bars = [_b1, _b2, _b3, _b4, _b5]
+  | mat("signal_bars", color=orange, metallic=0.25, roughness=0.32, emissive=(0.90, 0.40, 0.12), emissive_strength=0.4)
+  | group("alu/controls")
+
+power_led = disc(0.0034, 0.002, 0.361, -0.0635, 0.058, segs=18)
+  | mat("led_green", color=(0.45, 0.92, 0.5), metallic=0.1, roughness=0.25, emissive=(0.3, 0.88, 0.4), emissive_strength=0.8)
+  | group("alu/controls")
+
+# ---------- 脚垫 ----------
+feet = [cyl(0.018, 0.012, segs=24) | move(-0.320, -0.038, 0.006), cyl(0.018, 0.012, segs=24) | move(0.320, -0.038, 0.006),
+        cyl(0.018, 0.012, segs=24) | move(-0.320, 0.038, 0.006), cyl(0.018, 0.012, segs=24) | move(0.320, 0.038, 0.006)]
+  | mat("rubber_feet", color=(0.16, 0.16, 0.15), metallic=0.0, roughness=0.82)
+  | group("alu/base")
+
+feet_ferrules = [torus(0.0182, 0.0016, segs=28, rings=8) | move(-0.320, -0.038, 0.0105), torus(0.0182, 0.0016, segs=28, rings=8) | move(0.320, -0.038, 0.0105),
+  torus(0.0182, 0.0016, segs=28, rings=8) | move(-0.320, 0.038, 0.0105), torus(0.0182, 0.0016, segs=28, rings=8) | move(0.320, 0.038, 0.0105)]
+  | mat("foot_ferrule", color=alu_mid, metallic=0.9, roughness=0.3)
+  | group("alu/base")
+
+# ---------- 顶部散热槽 ----------
+top_vents = [box(0.240, 0.0032, 0.0018) | move(-0.250, 0.020 + i * 0.012, 0.3724) for i in range(4)]
+  | mat("vent_shadow", color=void_dark, metallic=0.1, roughness=0.85)
+  | group("alu/cabinet")
+
+# ---------- 背面 ----------
+back_board = slab(0.680, 0.280, 0.020, 0, 0.192, 0.061, 0.068, segs=10)
+  | mat("back_alu", color=(0.70, 0.69, 0.64), metallic=0.55, roughness=0.46)
+  | group("alu/back")
+
+_vents = [slab(0.300, 0.007, 0.003, -0.020, 0.130 + i * 0.026, 0.068, 0.072, segs=4) for i in range(6)]
+back_vents = _vents
+  | mat("vent_shadow", color=void_dark, metallic=0.1, roughness=0.85)
+  | group("alu/back")
+
+back_label = slab(0.110, 0.026, 0.004, 0.220, 0.320, 0.068, 0.071, segs=6)
+  | mat("back_label_alu", color=alu_dark, metallic=0.5, roughness=0.45)
+  | group("alu/back")

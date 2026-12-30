@@ -1,0 +1,26 @@
+# 本地工具缓存与构建产物
+node_modules/
+.venv/
+__pycache__/
+work/.chrome/
+work/.three-build/
+work/three-src/
+
+# 本地截图与临时校验产物
+work/3d/
+work/dock/
+work/skins/
+work/backup/
+work/audit-dump.txt
+work/test*.png
+work/test*.glb
+work/test*.sculta
+work/golden-1938-back.png
+
+# 工具本地缓存
+.impeccable/hook.cache.json
+
+# 系统文件
+.DS_Store
+Thumbs.db
+*.log

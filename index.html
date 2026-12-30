@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0806">
+  <meta name="description" content="一张页面八台年代收音机：从 1926 到 2024，拧动旋钮收听 19 路真实电台、当地月相、凌晨时间与雨。">
+  <title>全球深夜电台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232a160c'/%3E%3Ccircle cx='32' cy='32' r='17' fill='%23d9b77d'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%232a160c'/%3E%3C/svg%3E">
+  <script>
+    (() => {
+      const skins = {
+        gothic: "cathedral",
+        golden: "classic",
+        seafoam: "portable",
+        space: "space",
+        neon: "portable",
+        clear: "space",
+        alu: "space",
+        prism: "cathedral"
+      };
+      const aliases = { classic: "golden", portable: "seafoam", cathedral: "gothic" };
+      const resolve = (value) => {
+        const key = aliases[value] || value;
+        return Object.prototype.hasOwnProperty.call(skins, key) ? key : "";
+      };
+      let chosen = "golden";
+      try {
+        const query = new URLSearchParams(window.location.search);
+        const fromQuery = resolve(query.get("skin")) || resolve(query.get("model"));
+        const stored = resolve(window.localStorage.getItem("night-radio:skin"));
+        const legacy = resolve(window.localStorage.getItem("night-radio:model"));
+        if (fromQuery) chosen = fromQuery;
+        else if (stored) chosen = stored;
+        else if (legacy) chosen = legacy;
+      } catch (_) {}
+      document.documentElement.dataset.skin = chosen;
+    })();
+  </script>
+  <link rel="preconnect" href="https://registry.npmmirror.com" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="skins.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://registry.npmmirror.com/three/0.169.0/files/build/three.module.min.js",
+        "three/addons/": "https://registry.npmmirror.com/three/0.169.0/files/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="assets/vendor/hls.min.js" defer></script>
+  <script src="assets/radio3d.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="page" id="page" data-rain="false" data-search="false">
+    <nav class="skin-dock" id="skinDock" aria-label="年代机身皮肤">
+      <button class="skin-toggle" id="skinToggle" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="skinPanel">
+        <span class="skin-toggle-dot" aria-hidden="true"></span>
+        <span class="skin-toggle-year" id="skinToggleYear">1938</span>
+        <span class="skin-toggle-name" id="skinToggleName">黄金</span>
+        <svg class="skin-toggle-caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>
+      </button>
+      <div class="skin-panel" id="skinPanel" role="radiogroup" aria-label="选择年代皮肤" hidden>
+        <button class="skin-key" type="button" role="radio" aria-checked="false" tabindex="-1" data-skin="gothic" aria-label="1926 黑檀教堂">
+          <span class="skin-swatch" aria-hidden="true"></span>
+          <span class="skin-key-year">1926</span>
+          <span class="skin-key-name">黑檀</span>
+        </button>
+        <button class="skin-key" type="button" role="radio" aria-checked="true" tabindex="0" data-skin="golden" aria-label="1938 黄金年代">
+          <span class="skin-swatch" aria-hidden="true"></span>
+          <span class="skin-key-year">1938</span>
+          <span class="skin-key-name">黄金</span>
+        </button>
+        <button class="skin-key" type="button" role="radio" aria-checked="false" tabindex="-1" data-skin="seafoam" aria-label="1958 海沫提箱">
+          <span class="skin-swatch" aria-hidden="true"></span>
+          <span class="skin-key-year">1958</span>
+          <span class="skin-key-name">海沫</span>
+        </button>
+        <button class="skin-key" type="button" role="radio" aria-checked="false" tabindex="-1" data-skin="space" aria-label="1968 银橙太空">
+          <span class="skin-swatch" aria-hidden="true"></span>
+          <span class="skin-key-year">1968</span>
+          <span class="skin-key-name">太空</span>
+        </button>
+        <button class="skin-key" type="button" role="radio" aria-checked="false" tabindex="-1" data-skin="neon" aria-label="1984 霓虹收录机">
+          <span class="skin-swatch" aria-hidden="true"></span>
+          <span class="skin-key-year">1984</span>
+          <span class="skin-key-name">霓虹</span>
+        </button>
+        <button class="skin-key" type="button" role="radio" aria-checked="false" tabindex="-1" data-skin="clear" aria-label="1996 烟灰组合音响">
+          <span class="skin-swatch" aria-hidden="true"></span>
+          <span class="skin-key-year">1996</span>
+          <span class="skin-key-name">烟灰</span>
+        </button>
+        <button class="skin-key" type="button" role="radio" aria-checked="false" tabindex="-1" data-skin="alu" aria-label="2014 极简铝白">
+          <span class="skin-swatch" aria-hidden="true"></span>
+          <span class="skin-key-year">2014</span>
+          <span class="skin-key-name">铝白</span>
+        </button>
+        <button class="skin-key" type="button" role="radio" aria-checked="false" tabindex="-1" data-skin="prism" aria-label="2024 透明机械">
+          <span class="skin-swatch" aria-hidden="true"></span>
+          <span class="skin-key-year">2024</span>
+          <span class="skin-key-name">透明</span>
+        </button>
+      </div>
+    </nav>
+
+    <div class="view-dock" id="viewDock">
+      <button class="view-toggle" id="view3dToggle" type="button" aria-pressed="false" aria-controls="radio3d">
+        <span class="view-toggle-gem" aria-hidden="true"></span>
+        <span class="view-toggle-label" id="view3dLabel">3D 机身</span>
+      </button>
+    </div>
+
+    <div class="room" aria-hidden="true">
+      <div class="room-light"></div>
+      <div class="room-grain"></div>
+      <div class="room-rain"></div>
+    </div>
+
+    <div class="stage">
+      <div class="cabinet-shadow" aria-hidden="true"></div>
+
+      <section class="radio" id="console" aria-label="全球深夜电台：一台复古短波收音机">
+        <div class="wood-light" aria-hidden="true"></div>
+        <div class="rig" aria-hidden="true">
+          <span class="rig-handle"></span>
+          <span class="rig-aerial"></span>
+          <span class="rig-leg rig-leg-l"></span>
+          <span class="rig-leg rig-leg-r"></span>
+        </div>
+
+        <div class="cabinet-face">
+          <div class="speaker-bay">
+            <div class="speaker-frame">
+              <div class="grille" aria-hidden="true">
+                <span class="grille-bulge"></span>
+              </div>
+              <i class="screw screw-tl" aria-hidden="true"></i>
+              <i class="screw screw-tr" aria-hidden="true"></i>
+              <i class="screw screw-bl" aria-hidden="true"></i>
+              <i class="screw screw-br" aria-hidden="true"></i>
+              <div class="brand-plaque">
+                <span class="brand-cn">全球深夜电台</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-panel">
+            <div class="dial-section">
+              <div class="dial-bezel">
+                <div class="dial-glass">
+                  <span class="dial-topline" aria-hidden="true">
+                    <span>SHORTWAVE</span>
+                    <span>WORLD SERVICE</span>
+                  </span>
+                  <div class="dial-track" id="dialTrack">
+                    <div class="dial-ticks" id="dialTicks" aria-hidden="true"></div>
+                    <div class="dial-stations" id="dialStations" role="group" aria-label="频率刻度上的电台"></div>
+                    <div class="dial-numbers" id="dialNumbers" aria-hidden="true"></div>
+                    <div class="dial-needle" id="dialNeedle" aria-hidden="true"></div>
+                  </div>
+                  <div class="dial-counter">
+                    <span id="frequency">04.39</span>
+                    <span class="dial-mhz" aria-hidden="true">MHz</span>
+                  </div>
+                  <canvas class="static-canvas" id="staticCanvas" aria-hidden="true"></canvas>
+                  <span class="glass-sheen" aria-hidden="true"></span>
+                </div>
+              </div>
+              <span class="onair-dot" id="onairDot" aria-hidden="true"></span>
+            </div>
+
+            <div class="deck">
+              <div class="observatory">
+                <div class="night-bezel">
+                  <div class="night-scene" id="nightScene" data-rain="false" data-day="false">
+                    <canvas id="skyCanvas" role="img" aria-label="当地夜空"></canvas>
+                    <canvas id="rainCanvas" aria-hidden="true"></canvas>
+                    <span class="night-shade" aria-hidden="true"></span>
+                    <div class="night-head">
+                      <span class="night-city" id="cityName">上海</span>
+                      <span class="rain-tag" id="rainTag">当地正在下雨</span>
+                    </div>
+                    <div class="night-foot">
+                      <div class="night-clock">
+                        <span class="night-period" id="timePeriod">当地深夜</span>
+                        <span class="night-time">
+                          <time id="localClock">00:00</time><span id="localSeconds">:00</span>
+                        </span>
+                      </div>
+                      <div class="night-weather">
+                        <span class="night-temp" id="weatherTemp">--°</span>
+                        <span class="night-desc" id="weatherDesc">同步中</span>
+                      </div>
+                    </div>
+                    <span class="night-glare" aria-hidden="true"></span>
+                  </div>
+                </div>
+
+                <div class="station-strip">
+                  <div class="station-ident">
+                    <span class="station-kicker" id="stationKicker">正在接收</span>
+                    <strong class="station-name" id="stationName">上海经典音乐广播 FM94.7</strong>
+                    <span class="station-city" id="stationCity">上海 · 中国</span>
+                  </div>
+                  <div class="station-moon">
+                    <span class="moon-name" id="moonName">盈凸月</span>
+                    <span class="moon-caption" aria-hidden="true">MOON</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tuning-deck">
+                <div class="knob-mount">
+                  <span class="knob-rose" aria-hidden="true"></span>
+                  <svg class="knob-ticks" id="knobTicks" viewBox="0 0 240 240" aria-hidden="true"></svg>
+                  <div
+                    class="knob"
+                    id="knob"
+                    role="slider"
+                    tabindex="0"
+                    aria-label="短波调谐旋钮"
+                    aria-valuemin="3"
+                    aria-valuemax="12"
+                    aria-valuenow="4.39"
+                    aria-valuetext="上海经典音乐广播 FM94.7"
+                    aria-orientation="horizontal"
+                  >
+                    <div class="knob-rotor" id="knobRotor">
+                      <span class="knob-face" aria-hidden="true">
+                        <span class="knob-cap"></span>
+                      </span>
+                      <span class="knob-mark" aria-hidden="true"></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="switch-plate">
+                  <button class="power-switch" id="soundButton" type="button" aria-pressed="false" aria-label="打开收音机">
+                    <span class="switch-top" aria-hidden="true">POWER</span>
+                    <span class="switch-well" aria-hidden="true"><span class="switch-lever"></span></span>
+                    <span class="switch-label" id="soundLabel">开机</span>
+                  </button>
+
+                  <div class="signal-block">
+                    <span class="signal-caption" aria-hidden="true">信号</span>
+                    <div class="signal-meter" id="signalMeter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+                    <span class="signal-text" id="signalText">满格</span>
+                  </div>
+
+                  <div class="weather-led" id="weatherPill" data-state="loading" aria-label="天气同步状态">
+                    <span class="led-dot" aria-hidden="true"></span>
+                    <span class="sr-only" id="weatherPillText">天气同步中</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <label class="mobile-chooser">
+              <span class="sr-only">直接选择城市电台</span>
+              <select id="stationJump" aria-label="直接选择城市电台"></select>
+            </label>
+          </div>
+        </div>
+
+        <div class="rain-spill" aria-hidden="true"></div>
+
+        <div class="hidden-layer" aria-hidden="true">
+          <span id="stationGenre"></span>
+          <span id="cityEn"></span>
+          <span id="cityRegion"></span>
+          <span id="timeZone"></span>
+          <span id="localDate"></span>
+          <span id="sceneMood"></span>
+          <span id="scenePhase"></span>
+          <span id="weatherRain"></span>
+          <span id="worldCoords"></span>
+          <div id="worldViewport"><div id="worldMarkers"></div></div>
+        </div>
+      </section>
+
+      <div class="radio3d" id="radio3d" hidden>
+        <canvas class="radio3d-canvas" id="radio3dCanvas" tabindex="0" role="application"
+          aria-label="当前年代收音机 3D 模型。拖动空白处旋转，拖动旋钮换台，点击电源开关或按空格开机，滚轮或加减号缩放，方向键旋转视角"></canvas>
+        <div class="radio3d-loading" id="radio3dLoading" role="status">正在加载 3D 引擎…</div>
+        <div class="radio3d-hint" aria-hidden="true">
+          <span>拖动旋转</span><i>·</i><span>拖旋钮换台</span><i>·</i><span>点开关</span><i>·</i><span>缩放</span>
+        </div>
+        <div class="radio3d-actions">
+          <button class="radio3d-action" id="radio3dFullscreen" type="button" aria-label="全屏显示 3D 机身">全屏</button>
+          <button class="radio3d-action radio3d-reset" id="radio3dReset" type="button" aria-label="复位 3D 视角">复位</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sr-only" aria-live="polite">
+      <span id="streamState"></span>
+      <span id="streamNote"></span>
+    </div>
+
+    <audio id="radioAudio" preload="none" playsinline></audio>
+  </main>
+</body>
+</html>

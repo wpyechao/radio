@@ -1,0 +1,259 @@
+# 1958 海沫提箱 · 全球深夜电台
+# 尺寸单位：米；X 宽、Y 深（-Y 为正面）、Z 高
+units("m")
+
+# ---------- 材质 ----------
+seafoam = (0.34, 0.53, 0.48)
+seafoam_dark = (0.20, 0.36, 0.32)
+cream = (0.86, 0.82, 0.71)
+cream_dark = (0.72, 0.69, 0.60)
+teal = (0.30, 0.54, 0.49)
+teal_dark = (0.16, 0.34, 0.30)
+chrome = (0.80, 0.84, 0.84)
+chrome_dark = (0.46, 0.52, 0.53)
+graphite = (0.085, 0.105, 0.10)
+void_dark = (0.015, 0.022, 0.02)
+red = (0.86, 0.25, 0.17)
+
+def disc(r, h, x, y, z, segs=32) = cyl(r, h, segs=segs) | rot(90, 0, 0) | move(x, y, z)
+def ring(R, r, x, y, z) = torus(R, r, segs=64, rings=10) | rot(90, 0, 0) | move(x, y, z)
+def slab(w, h, r, x, z, d0, d1, segs=8) = rect2d(w, h, at=(x, z), r=r, segs=segs) | extrude2d(d0, d1, plane="xz")
+
+# ---------- 海沫绿皮箱体 ----------
+_shell2d = rect2d(0.72, 0.40, at=(0, 0.23), r=0.055, segs=10)
+cabinet = _shell2d
+  | extrude2d(-0.100, 0.100, plane="xz")
+  | bevel(outer_rim, 0.012, segs=3)
+  | mat("leather_seafoam", color=seafoam, metallic=0.02, roughness=0.62)
+  | group("seafoam/cabinet")
+
+# 正面镀铬包边与奶油色面板
+front_chrome = slab(0.688, 0.368, 0.040, 0, 0.23, -0.106, -0.096, segs=10)
+  | mat("chrome", color=chrome, metallic=1.0, roughness=0.2)
+  | group("seafoam/front")
+
+front_panel = slab(0.676, 0.356, 0.034, 0, 0.23, -0.112, -0.101, segs=10)
+  | bevel(outer_rim, 0.002, segs=2)
+  | mat("cream_bakelite", color=cream, metallic=0.04, roughness=0.5)
+  | group("seafoam/front")
+
+# 镀铬包边铆钉（行李箱包角钉）
+_riv_side = [sphere(0.0026, segs=14, rings=7) | scale(1, 0.55, 1) | move(-0.341, -0.1068, 0.100 + i * 0.065) for i in range(5)] + [sphere(0.0026, segs=14, rings=7) | scale(1, 0.55, 1) | move(0.341, -0.1068, 0.100 + i * 0.065) for i in range(5)]
+_riv_row = [sphere(0.0026, segs=14, rings=7) | scale(1, 0.55, 1) | move(-0.280 + i * 0.140, -0.1068, 0.049) for i in range(5)] + [sphere(0.0026, segs=14, rings=7) | scale(1, 0.55, 1) | move(-0.280 + i * 0.140, -0.1068, 0.411) for i in range(5)]
+_riv_all = _riv_side + _riv_row
+front_rivets = _riv_all
+  | mat("chrome_hub", color=chrome, metallic=1.0, roughness=0.18)
+  | group("seafoam/front")
+
+# ---------- 左：旭日纹喇叭舱 ----------
+_bay_out = slab(0.246, 0.326, 0.030, -0.200, 0.222, -0.115, -0.108, segs=8)
+speaker_frame = _bay_out
+  | bevel(outer_rim, 0.002, segs=2)
+  | mat("chrome_frame", color=chrome, metallic=1.0, roughness=0.22)
+  | group("seafoam/speaker")
+
+_bay_in = slab(0.234, 0.314, 0.026, -0.200, 0.222, -0.117, -0.111, segs=8)
+speaker_cloth = _bay_in
+  | mat("grille_cream", color=cream_dark, metallic=0.05, roughness=0.6)
+  | group("seafoam/speaker")
+
+_rays = [box(0.0115, 0.003, 0.158) | move(0, 0, 0.0795) | rot(0, i * 15, 0) | move(-0.200, -0.1188, 0.222) for i in range(24)]
+_ray_clip = rect2d(0.228, 0.308, at=(-0.200, 0.222), r=0.023, segs=8)
+  | extrude2d(-0.126, -0.104, plane="xz")
+grille_rays = _rays
+  | intersect(_ray_clip)
+  | mat("grille_teal", color=teal, metallic=0.25, roughness=0.5)
+  | group("seafoam/speaker")
+
+grille_center = disc(0.066, 0.005, -0.200, -0.120, 0.222, segs=48)
+  | mat("grille_cream", color=cream_dark, metallic=0.05, roughness=0.6)
+  | group("seafoam/speaker")
+
+grille_hub = disc(0.046, 0.007, -0.200, -0.125, 0.222, segs=48)
+  | mat("chrome_hub", color=chrome, metallic=1.0, roughness=0.18)
+  | group("seafoam/speaker")
+
+_hub_rings = [ring(0.040, 0.0028, -0.200, -0.129, 0.222), ring(0.026, 0.0022, -0.200, -0.130, 0.222)]
+hub_rings = _hub_rings
+  | mat("chrome_hub", color=chrome, metallic=1.0, roughness=0.18)
+  | group("seafoam/speaker")
+
+hub_dot = disc(0.009, 0.004, -0.200, -0.132, 0.222, segs=24)
+  | mat("hub_teal", color=teal_dark, metallic=0.3, roughness=0.3, emissive=(0.05, 0.16, 0.13), emissive_strength=0.3)
+  | group("seafoam/speaker")
+
+# 铭牌
+brand_plate = slab(0.140, 0.028, 0.012, -0.200, 0.083, -0.122, -0.116, segs=12)
+  | mat("brand_plate_seafoam", color=chrome, metallic=0.85, roughness=0.3)
+  | group("seafoam/speaker")
+
+def screw(r, x, y, z, ang=0) = [(cyl(r, 0.0022, segs=18) | rot(90, 0, 0) | move(x, y, z)),
+  (box(r * 1.9, 0.0011, r * 0.62) | rot(0, ang, 0) | move(x, y - 0.0014, z))]
+speaker_frame_screws = screw(0.0024, -0.200, -0.1156, 0.3815, 20) + screw(0.0024, -0.200, -0.1156, 0.0625, -25) + screw(0.0024, -0.3195, -0.1156, 0.222, 50) + screw(0.0024, -0.0805, -0.1156, 0.222, -10)
+  | mat("chrome_hub", color=chrome, metallic=1.0, roughness=0.18)
+  | group("seafoam/speaker")
+
+# ---------- 右上：刻度盘 ----------
+dial_bezel = slab(0.348, 0.078, 0.036, 0.110, 0.360, -0.117, -0.107, segs=14)
+  | bevel(outer_rim, 0.002, segs=2)
+  | mat("chrome_bezel", color=chrome, metallic=1.0, roughness=0.2)
+  | group("seafoam/dial")
+
+dial_glass = slab(0.334, 0.066, 0.030, 0.110, 0.360, -0.120, -0.115, segs=14)
+  | mat("dial_paper", color=(0.88, 0.84, 0.72), metallic=0.0, roughness=0.55,
+        emissive=(0.25, 0.22, 0.15), emissive_strength=0.12)
+  | group("seafoam/dial")
+
+dial_bezel_screws = screw(0.0022, 0.110, -0.1176, 0.3958, 20) + screw(0.0022, 0.110, -0.1176, 0.3242, -30) + screw(0.0022, -0.0605, -0.1176, 0.360, 55) + screw(0.0022, 0.2805, -0.1176, 0.360, -12)
+  | mat("chrome_hub", color=chrome, metallic=1.0, roughness=0.18)
+  | group("seafoam/dial")
+
+# ---------- 观测窗 ----------
+night_bezel = slab(0.218, 0.157, 0.014, 0.068, 0.250, -0.116, -0.108, segs=8)
+  | bevel(outer_rim, 0.002, segs=2)
+  | mat("chrome_bezel", color=chrome, metallic=1.0, roughness=0.22)
+  | group("seafoam/window")
+
+night_glass = slab(0.206, 0.145, 0.010, 0.068, 0.250, -0.119, -0.114, segs=6)
+  | mat("night_glass", color=(0.035, 0.050, 0.080), metallic=0.2, roughness=0.16,
+        emissive=(0.06, 0.10, 0.20), emissive_strength=0.7)
+  | group("seafoam/window")
+
+night_bezel_screws = screw(0.0020, 0.068, -0.1166, 0.326, 15) + screw(0.0020, 0.068, -0.1166, 0.174, -35) + screw(0.0020, -0.0385, -0.1166, 0.250, 48) + screw(0.0020, 0.1745, -0.1166, 0.250, -8)
+  | mat("chrome_hub", color=chrome, metallic=1.0, roughness=0.18)
+  | group("seafoam/window")
+
+# 电台铭条
+station_plate = slab(0.206, 0.036, 0.004, 0.068, 0.140, -0.116, -0.112, segs=6)
+  | mat("station_plate_seafoam", color=cream_dark, metallic=0.02, roughness=0.6)
+  | group("seafoam/window")
+
+# ---------- 大旋钮 ----------
+knob_rose = disc(0.072, 0.005, 0.262, -0.114, 0.236, segs=64)
+  | mat("knob_rose_cream", color=cream_dark, metallic=0.06, roughness=0.55)
+  | group("seafoam/knob")
+
+_ticks = [box(0.0024, 0.004, 0.010) | move(0, 0, 0.065) | rot(0, i * 15, 0) | move(0.262, -0.119, 0.236) for i in range(24)]
+dial_ticks_static = _ticks
+  | mat("knob_tick_teal", color=teal_dark, metallic=0.4, roughness=0.4)
+  | group("seafoam/knob")
+
+knob_spin_base = disc(0.052, 0.022, 0.262, -0.129, 0.236, segs=56)
+  | mat("knob_knurl", color=(0.76, 0.74, 0.64), metallic=0.3, roughness=0.4)
+  | group("seafoam/knob")
+
+knob_ferrule = ring(0.0515, 0.0022, 0.262, -0.1393, 0.236)
+  | mat("chrome_hub", color=chrome, metallic=1.0, roughness=0.18)
+  | group("seafoam/knob")
+
+_stripes = [box(0.0042, 0.004, 0.032) | move(0, 0, 0.030) | rot(0, i * 18, 0) | move(0.262, -0.143, 0.236) for i in range(20)]
+knob_spin_stripes = _stripes
+  | mat("knob_stripe_teal", color=teal, metallic=0.25, roughness=0.45)
+  | group("seafoam/knob")
+
+knob_spin_ring = ring(0.033, 0.0026, 0.262, -0.146, 0.236)
+  | mat("knob_ring_teal", color=teal_dark, metallic=0.35, roughness=0.4)
+  | group("seafoam/knob")
+
+knob_cap = disc(0.016, 0.010, 0.262, -0.147, 0.236, segs=32)
+  | mat("knob_cap_chrome", color=chrome, metallic=1.0, roughness=0.2)
+  | group("seafoam/knob")
+
+knob_pointer = box(0.026, 0.004, 0.0046) | move(0.222, -0.151, 0.236)
+  | mat("pointer_red", color=red, metallic=0.25, roughness=0.32, emissive=(0.7, 0.16, 0.1), emissive_strength=0.45)
+  | group("seafoam/knob")
+
+# ---------- 电源与信号 ----------
+switch_plate = slab(0.048, 0.028, 0.014, 0.196, 0.088, -0.116, -0.109, segs=12)
+  | mat("chrome_bezel", color=chrome, metallic=1.0, roughness=0.22)
+  | group("seafoam/controls")
+
+switch_well = slab(0.036, 0.017, 0.0085, 0.196, 0.088, -0.119, -0.114, segs=10)
+  | mat("switch_well", color=void_dark, metallic=0.2, roughness=0.7)
+  | group("seafoam/controls")
+
+switch_lever = box(0.011, 0.008, 0.011) | move(0.189, -0.123, 0.088)
+  | mat("switch_lever_red", color=red, metallic=0.3, roughness=0.3, emissive=(0.6, 0.12, 0.06), emissive_strength=0.3)
+  | group("seafoam/controls")
+
+switch_screws = screw(0.0018, 0.1750, -0.1166, 0.088, 25) + screw(0.0018, 0.2170, -0.1166, 0.088, -15)
+  | mat("chrome_hub", color=chrome, metallic=1.0, roughness=0.18)
+  | group("seafoam/controls")
+
+power_text = text3d("POWER", height=0.0058, depth=0.0009) | rot(90, 0, 0) | move(0.196, -0.1138, 0.063)
+  | mat("ink_teal", color=teal_dark, metallic=0.2, roughness=0.6)
+  | group("seafoam/controls")
+
+_b1 = box(0.0036, 0.004, 0.008) | move(0.282, -0.115, 0.082)
+_b2 = box(0.0036, 0.004, 0.012) | move(0.2885, -0.115, 0.084)
+_b3 = box(0.0036, 0.004, 0.017) | move(0.295, -0.115, 0.0865)
+_b4 = box(0.0036, 0.004, 0.012) | move(0.3015, -0.115, 0.084)
+_b5 = box(0.0036, 0.004, 0.008) | move(0.308, -0.115, 0.082)
+signal_bars = [_b1, _b2, _b3, _b4, _b5]
+  | mat("signal_bars", color=red, metallic=0.3, roughness=0.35, emissive=(0.7, 0.18, 0.1), emissive_strength=0.4)
+  | group("seafoam/controls")
+
+signal_text = text3d("SIGNAL", height=0.0056, depth=0.0009) | rot(90, 0, 0) | move(0.295, -0.1138, 0.063)
+  | mat("ink_teal", color=teal_dark, metallic=0.2, roughness=0.6)
+  | group("seafoam/controls")
+
+# ---------- 镀铬提手与拉杆天线 ----------
+_brackets = [box(0.030, 0.050, 0.026) | move(-0.094, 0, 0.440), box(0.030, 0.050, 0.026) | move(0.094, 0, 0.440)]
+handle_brackets = _brackets
+  | mat("chrome", color=chrome, metallic=1.0, roughness=0.2)
+  | group("seafoam/top")
+
+handle_bar = rect2d(0.196, 0.024, at=(0, 0.466), r=0.011, segs=10)
+  | extrude2d(-0.024, 0.024, plane="xz")
+  | bevel(outer_rim, 0.004, segs=2)
+  | mat("handle_grip", color=graphite, metallic=0.1, roughness=0.55)
+  | group("seafoam/top")
+
+handle_bands = [slab(0.010, 0.030, 0.006, -0.072, 0.466, -0.028, 0.028, segs=6), slab(0.010, 0.030, 0.006, 0.072, 0.466, -0.028, 0.028, segs=6)]
+  | mat("chrome", color=chrome, metallic=1.0, roughness=0.18)
+  | group("seafoam/top")
+
+_caps = [box(0.022, 0.030, 0.026) | move(-0.094, 0, 0.466), box(0.022, 0.030, 0.026) | move(0.094, 0, 0.466)]
+handle_caps = _caps
+  | mat("chrome", color=chrome, metallic=1.0, roughness=0.18)
+  | group("seafoam/top")
+
+antenna_base = cyl(0.012, 0.016, segs=18) | move(0.305, 0, 0.436)
+  | mat("chrome", color=chrome, metallic=1.0, roughness=0.22)
+  | group("seafoam/top")
+
+antenna_rod = cyl(0.0032, 0.190, segs=12) | rot(0, 24, 0) | move(0.305 + 0.095 * sin(24 * pi / 180), 0, 0.440 + 0.095 * cos(24 * pi / 180))
+  | mat("chrome", color=chrome, metallic=1.0, roughness=0.16)
+  | group("seafoam/top")
+
+antenna_tip = sphere(0.0058, segs=16, rings=8) | move(0.305 + 0.190 * sin(24 * pi / 180), 0, 0.440 + 0.190 * cos(24 * pi / 180))
+  | mat("chrome", color=chrome, metallic=1.0, roughness=0.16)
+  | group("seafoam/top")
+
+# ---------- 背面 ----------
+back_board = slab(0.600, 0.320, 0.030, 0, 0.230, 0.098, 0.108, segs=8)
+  | mat("leather_back", color=seafoam_dark, metallic=0.02, roughness=0.68)
+  | group("seafoam/back")
+
+_vents = [slab(0.240, 0.007, 0.003, 0, 0.150 + i * 0.030, 0.108, 0.112, segs=4) for i in range(6)]
+back_vents = _vents
+  | mat("vent_shadow", color=void_dark, metallic=0.1, roughness=0.85)
+  | group("seafoam/back")
+
+back_label = slab(0.100, 0.026, 0.012, 0.200, 0.360, 0.108, 0.113, segs=8)
+  | mat("back_label_chrome", color=chrome_dark, metallic=0.85, roughness=0.35)
+  | group("seafoam/back")
+
+# ---------- 脚垫 ----------
+_f1 = cyl(0.018, 0.030, segs=24) | move(-0.285, -0.060, 0.015)
+_f2 = cyl(0.018, 0.030, segs=24) | move(0.285, -0.060, 0.015)
+_f3 = cyl(0.018, 0.030, segs=24) | move(-0.285, 0.060, 0.015)
+_f4 = cyl(0.018, 0.030, segs=24) | move(0.285, 0.060, 0.015)
+feet = [_f1, _f2, _f3, _f4]
+  | mat("rubber_feet", color=(0.035, 0.038, 0.035), metallic=0.0, roughness=0.82)
+  | group("seafoam/base")
+
+feet_ferrules = [torus(0.0188, 0.002, segs=32, rings=8) | move(-0.285, -0.060, 0.0255), torus(0.0188, 0.002, segs=32, rings=8) | move(0.285, -0.060, 0.0255),
+  torus(0.0188, 0.002, segs=32, rings=8) | move(-0.285, 0.060, 0.0255), torus(0.0188, 0.002, segs=32, rings=8) | move(0.285, 0.060, 0.0255)]
+  | mat("chrome_dark", color=chrome_dark, metallic=0.9, roughness=0.3)
+  | group("seafoam/base")

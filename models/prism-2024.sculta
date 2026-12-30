@@ -1,0 +1,273 @@
+# 2024 透明机械 · 全球深夜电台
+# 尺寸单位：米；X 宽、Y 深（-Y 为正面）、Z 高
+units("m")
+
+# ---------- 材质 ----------
+pc_clear = (0.50, 0.58, 0.62)
+pc_edge = (0.78, 0.85, 0.87)
+pcb = (0.022, 0.030, 0.027)
+pcb_deep = (0.014, 0.019, 0.018)
+bay_dark = (0.028, 0.034, 0.034)
+brass = (0.80, 0.57, 0.25)
+brass_bright = (0.94, 0.70, 0.36)
+copper = (0.86, 0.42, 0.12)
+orange = (0.98, 0.34, 0.08)
+cream = (0.88, 0.84, 0.74)
+pearl = (0.93, 0.90, 0.82)
+graphite = (0.10, 0.12, 0.12)
+ink = (0.82, 0.78, 0.66)
+void_dark = (0.006, 0.008, 0.008)
+green = (0.45, 0.95, 0.55)
+
+def disc(r, h, x, y, z, segs=40) = cyl(r, h, segs=segs) | rot(90, 0, 0) | move(x, y, z)
+def ring(R, r, x, y, z) = torus(R, r, segs=64, rings=10) | rot(90, 0, 0) | move(x, y, z)
+def slab(w, h, r, x, z, d0, d1, segs=10) = rect2d(w, h, at=(x, z), r=r, segs=segs) | extrude2d(d0, d1, plane="xz")
+
+# ---------- 透明 PC 机壳 ----------
+_shell2d = rect2d(0.46, 0.43, at=(0, 0.231), r=0.032, segs=14)
+cabinet = _shell2d
+  | extrude2d(-0.075, 0.075, plane="xz")
+  | bevel(outer_rim, 0.007, segs=3)
+  | mat("polycarbonate_clear", color=pc_clear, metallic=0.25, roughness=0.14)
+  | group("prism/cabinet")
+
+# 正面黑色 PCB
+front_pcb = slab(0.436, 0.406, 0.019, 0, 0.231, -0.0795, -0.071, segs=12)
+  | mat("pcb_black", color=pcb, metallic=0.35, roughness=0.48)
+  | group("prism/panel")
+
+# PCB 走线与过孔装饰
+_traces = [box(0.260, 0.0016, 0.0012) | move(0.070, -0.0805, 0.062),
+           box(0.300, 0.0016, 0.0012) | move(0.060, -0.0805, 0.031),
+           box(0.0012, 0.0016, 0.090) | move(0.213, -0.0805, 0.330),
+           box(0.090, 0.0016, 0.0012) | move(0.168, -0.0805, 0.425)]
+pcb_traces = _traces
+  | mat("trace_copper", color=(0.68, 0.34, 0.11), metallic=0.85, roughness=0.35)
+  | group("prism/panel")
+
+_traces2 = [box(0.070, 0.0016, 0.0012) | move(0.165, -0.0805, 0.044),
+            box(0.0012, 0.0016, 0.036) | move(0.200, -0.0805, 0.062),
+            box(0.026, 0.0016, 0.0012) | move(0.213, -0.0805, 0.080)]
+pcb_traces_fine = _traces2
+  | mat("trace_copper", color=(0.68, 0.34, 0.11), metallic=0.85, roughness=0.35)
+  | group("prism/panel")
+
+_pcb_smd = [box(0.006, 0.0016, 0.0035) | move(0.150 + i * 0.011, -0.0802, 0.060) for i in range(5)] + [box(0.006, 0.0016, 0.0035) | move(0.150 + i * 0.011, -0.0802, 0.072) for i in range(5)]
+pcb_smd_pads = _pcb_smd
+  | mat("smd_pad", color=(0.82, 0.60, 0.30), metallic=0.9, roughness=0.3)
+  | group("prism/panel")
+
+pcb_silk = [text3d("NIGHT RADIO", height=0.0052, depth=0.0006) | rot(90, 0, 0) | move(-0.205, -0.0806, 0.424),
+  text3d("REV 2024", height=0.0042, depth=0.0006) | rot(90, 0, 0) | move(0.100, -0.0806, 0.424)]
+  | mat("ink_prism", color=(0.66, 0.68, 0.62), metallic=0.1, roughness=0.55)
+  | group("prism/panel")
+
+_vias = [disc(0.0022, 0.002, -0.100 + i * 0.030, -0.0808, 0.027, segs=12) for i in range(11)]
+pcb_vias = _vias
+  | mat("via_brass", color=brass, metallic=0.9, roughness=0.3)
+  | group("prism/panel")
+
+_edge_pads = [box(0.006, 0.004, 0.0028) | move(-0.205 + i * 0.009, -0.0768, 0.437) for i in range(10)]
+pcb_edge_pads = _edge_pads
+  | mat("pad_copper", color=copper, metallic=0.8, roughness=0.32, emissive=(0.55, 0.18, 0.03), emissive_strength=0.35)
+  | group("prism/panel")
+
+# ---------- 左：喇叭舱 ----------
+speaker_frame = slab(0.166, 0.373, 0.014, -0.136, 0.233, -0.083, -0.076, segs=10)
+  | mat("bay_frame_dark", color=(0.045, 0.055, 0.055), metallic=0.55, roughness=0.4)
+  | group("prism/speaker")
+
+speaker_cloth = slab(0.158, 0.365, 0.012, -0.136, 0.233, -0.0855, -0.079, segs=10)
+  | mat("bay_black", color=bay_dark, metallic=0.45, roughness=0.46)
+  | group("prism/speaker")
+
+_screws = [disc(0.0028, 0.002, -0.204, -0.0875, 0.065, segs=14), disc(0.0028, 0.002, -0.068, -0.0875, 0.065, segs=14),
+           disc(0.0028, 0.002, -0.204, -0.0875, 0.401, segs=14), disc(0.0028, 0.002, -0.068, -0.0875, 0.401, segs=14)]
+speaker_screws = _screws
+  | mat("screw_brass", color=brass_bright, metallic=0.95, roughness=0.25)
+  | group("prism/speaker")
+
+# 裸露锥盆：橙环 / 米白点阵环 / 黄铜环 / 铜线圈 / 中心防尘帽
+speaker_cone = disc(0.074, 0.004, -0.136, -0.0845, 0.249, segs=56)
+  | mat("cone_void", color=(0.020, 0.025, 0.026), metallic=0.4, roughness=0.45)
+  | group("prism/speaker")
+
+speaker_orange_ring = ring(0.074, 0.0046, -0.136, -0.088, 0.249)
+  | mat("cone_ring_orange", color=orange, metallic=0.35, roughness=0.3, emissive=(0.82, 0.24, 0.05), emissive_strength=0.75)
+  | group("prism/speaker")
+
+speaker_cream_ring = ring(0.0655, 0.0072, -0.136, -0.0885, 0.249)
+  | mat("cone_ring_cream", color=cream, metallic=0.25, roughness=0.5)
+  | group("prism/speaker")
+
+speaker_brass_ring = ring(0.051, 0.0060, -0.136, -0.0895, 0.249)
+  | mat("cone_ring_brass", color=brass, metallic=0.9, roughness=0.3)
+  | group("prism/speaker")
+
+speaker_gold_disc = disc(0.041, 0.004, -0.136, -0.0865, 0.249, segs=48)
+  | mat("cone_gold_plate", color=(0.62, 0.43, 0.18), metallic=0.85, roughness=0.35)
+  | group("prism/speaker")
+
+speaker_coil_ring = ring(0.030, 0.0030, -0.136, -0.090, 0.249)
+  | mat("cone_coil_dark", color=(0.035, 0.028, 0.020), metallic=0.6, roughness=0.4)
+  | group("prism/speaker")
+
+speaker_coil = disc(0.024, 0.008, -0.136, -0.0925, 0.249, segs=40)
+  | mat("coil_copper", color=copper, metallic=0.85, roughness=0.32)
+  | group("prism/speaker")
+
+_coil_rings = [ring(0.019, 0.0022, -0.136, -0.097, 0.249), ring(0.012, 0.0020, -0.136, -0.0975, 0.249)]
+speaker_coil_rings = _coil_rings
+  | mat("coil_copper_bright", color=brass_bright, metallic=0.9, roughness=0.28, emissive=(0.55, 0.26, 0.08), emissive_strength=0.3)
+  | group("prism/speaker")
+
+speaker_dust = sphere(0.0075, segs=28, rings=14) | scale(1, 0.5, 1) | move(-0.136, -0.097, 0.249)
+  | mat("cone_dust_cap", color=pearl, metallic=0.25, roughness=0.4)
+  | group("prism/speaker")
+
+# 品牌铭牌（橙色小条）
+brand_plate = slab(0.088, 0.017, 0.002, -0.135, 0.088, -0.0875, -0.0835, segs=6)
+  | mat("brand_plate_prism", color=orange, metallic=0.35, roughness=0.34, emissive=(0.72, 0.22, 0.04), emissive_strength=0.45)
+  | group("prism/speaker")
+
+# ---------- 右：点阵刻度 ----------
+dial_bezel = slab(0.264, 0.060, 0.009, 0.083, 0.390, -0.0845, -0.077, segs=12)
+  | mat("bezel_silver", color=(0.52, 0.57, 0.58), metallic=0.88, roughness=0.28)
+  | group("prism/dial")
+
+dial_glass = slab(0.254, 0.050, 0.006, 0.083, 0.390, -0.0865, -0.081, segs=10)
+  | mat("dial_glass_matrix", color=(0.020, 0.032, 0.032), metallic=0.25, roughness=0.2,
+        emissive=(0.04, 0.07, 0.06), emissive_strength=0.45)
+  | group("prism/dial")
+
+# ---------- 观测窗 ----------
+night_bezel = slab(0.262, 0.206, 0.013, 0.081, 0.260, -0.0865, -0.077, segs=12)
+  | mat("bezel_silver", color=(0.44, 0.49, 0.50), metallic=0.88, roughness=0.3)
+  | group("prism/window")
+night_bezel_inner = slab(0.253, 0.197, 0.010, 0.081, 0.260, -0.0885, -0.083, segs=10)
+  | mat("bezel_inner_dark", color=(0.030, 0.036, 0.036), metallic=0.5, roughness=0.4)
+  | group("prism/window")
+
+night_glass = slab(0.243, 0.187, 0.007, 0.081, 0.260, -0.0900, -0.0855, segs=8)
+  | mat("night_glass", color=(0.030, 0.045, 0.075), metallic=0.2, roughness=0.16,
+        emissive=(0.06, 0.09, 0.18), emissive_strength=0.7)
+  | group("prism/window")
+
+# 电台铭条
+station_plate = slab(0.222, 0.018, 0.003, 0.081, 0.146, -0.0835, -0.0805, segs=6)
+  | mat("station_plate_prism", color=(0.030, 0.038, 0.036), metallic=0.45, roughness=0.42)
+  | group("prism/window")
+
+# ---------- 大调谐旋钮 ----------
+knob_rose = disc(0.046, 0.005, 0.001, -0.084, 0.080, segs=64)
+  | mat("knob_rose_pcb", color=(0.032, 0.040, 0.038), metallic=0.5, roughness=0.45)
+  | group("prism/knob")
+
+knob_rose_ring = ring(0.044, 0.0022, 0.001, -0.0875, 0.080)
+  | mat("neon_orange_ring", color=orange, metallic=0.3, roughness=0.3, emissive=(0.85, 0.25, 0.05), emissive_strength=0.9)
+  | group("prism/knob")
+
+_ticks = [box(0.0018, 0.0028, 0.0055) | move(0, 0, 0.038) | rot(0, i * 15, 0) | move(0.001, -0.088, 0.080) for i in range(24)]
+dial_ticks_static = _ticks
+  | mat("knob_tick_copper", color=brass_bright, metallic=0.8, roughness=0.32, emissive=(0.55, 0.26, 0.08), emissive_strength=0.35)
+  | group("prism/knob")
+
+knob_grip = gear(36, m=0.0017, h=0.018) | rot(90, 0, 0) | move(0.001, -0.097, 0.080)
+  | mat("knob_grip_brass", color=brass, metallic=0.92, roughness=0.3)
+  | group("prism/knob")
+
+_rings = [ring(0.022, 0.0018, 0.001, -0.107, 0.080), ring(0.014, 0.0015, 0.001, -0.1075, 0.080)]
+knob_rings = _rings
+  | mat("knob_ring_copper", color=brass_bright, metallic=0.9, roughness=0.28)
+  | group("prism/knob")
+
+knob_cap = disc(0.011, 0.008, 0.001, -0.112, 0.080, segs=36)
+  | mat("knob_cap_copper", color=copper, metallic=0.94, roughness=0.26, emissive=(0.65, 0.28, 0.07), emissive_strength=0.35)
+  | group("prism/knob")
+
+knob_cap_groove = ring(0.0052, 0.0008, 0.001, -0.1163, 0.080)
+  | mat("knob_cap_ring_copper_dark", color=(0.44, 0.27, 0.11), metallic=0.9, roughness=0.32)
+  | group("prism/knob")
+
+knob_cap_ring = ring(0.007, 0.0014, 0.001, -0.1165, 0.080)
+  | mat("knob_cap_ring_copper_dark", color=(0.44, 0.27, 0.11), metallic=0.9, roughness=0.32)
+  | group("prism/knob")
+
+knob_pointer = box(0.014, 0.003, 0.0032) | move(0.001 - 0.031, -0.105, 0.080)
+  | mat("pointer_prism_orange", color=orange, metallic=0.25, roughness=0.3, emissive=(0.95, 0.30, 0.06), emissive_strength=1.05)
+  | group("prism/knob")
+
+# ---------- 电源与信号 ----------
+switch_plate = slab(0.032, 0.024, 0.005, 0.087, 0.096, -0.0845, -0.079, segs=8)
+  | mat("switch_plate_copper", color=(0.42, 0.25, 0.11), metallic=0.85, roughness=0.34)
+  | group("prism/controls")
+
+switch_well = slab(0.021, 0.013, 0.0035, 0.087, 0.096, -0.087, -0.084, segs=8)
+  | mat("switch_well", color=void_dark, metallic=0.2, roughness=0.72)
+  | group("prism/controls")
+
+switch_lever = box(0.0085, 0.006, 0.0085) | move(0.083, -0.091, 0.096)
+  | mat("switch_lever_orange", color=orange, metallic=0.35, roughness=0.28, emissive=(0.9, 0.28, 0.05), emissive_strength=0.45)
+  | group("prism/controls")
+
+power_text = text3d("POWER", height=0.0048, depth=0.0007) | rot(90, 0, 0) | move(0.087, -0.0810, 0.118)
+  | mat("ink_prism", color=ink, metallic=0.15, roughness=0.55)
+  | group("prism/controls")
+
+signal_text = text3d("SIGNAL", height=0.0048, depth=0.0007) | rot(90, 0, 0) | move(0.173, -0.0810, 0.118)
+  | mat("ink_prism", color=ink, metallic=0.15, roughness=0.55)
+  | group("prism/controls")
+
+_b1 = box(0.0026, 0.004, 0.005) | move(0.164, -0.082, 0.0795)
+_b2 = box(0.0026, 0.004, 0.008) | move(0.1685, -0.082, 0.081)
+_b3 = box(0.0026, 0.004, 0.012) | move(0.173, -0.082, 0.083)
+_b4 = box(0.0026, 0.004, 0.008) | move(0.1775, -0.082, 0.081)
+_b5 = box(0.0026, 0.004, 0.005) | move(0.182, -0.082, 0.0795)
+signal_bars = [_b1, _b2, _b3, _b4, _b5]
+  | mat("signal_bars", color=orange, metallic=0.25, roughness=0.32, emissive=(0.92, 0.32, 0.06), emissive_strength=0.45)
+  | group("prism/controls")
+
+power_led = disc(0.0028, 0.002, 0.208, -0.081, 0.106, segs=14)
+  | mat("led_green", color=green, metallic=0.1, roughness=0.25, emissive=(0.32, 0.9, 0.42), emissive_strength=0.8)
+  | group("prism/controls")
+
+# 透明壳四角螺丝
+_shell_screws = [disc(0.0026, 0.002, -0.212, -0.0768, 0.032, segs=14), disc(0.0026, 0.002, 0.212, -0.0768, 0.032, segs=14),
+                 disc(0.0026, 0.002, -0.212, -0.0768, 0.430, segs=14), disc(0.0026, 0.002, 0.212, -0.0768, 0.430, segs=14)]
+shell_screws = _shell_screws
+  | mat("shell_screw", color=brass_bright, metallic=0.9, roughness=0.28)
+  | group("prism/cabinet")
+
+# 顶壳黄铜螺丝与散热槽
+_top_screws = [cyl(0.0026, 0.0020, segs=16) | move(-0.160, -0.052, 0.4470), cyl(0.0026, 0.0020, segs=16) | move(0.160, -0.052, 0.4470),
+               cyl(0.0026, 0.0020, segs=16) | move(-0.160, 0.052, 0.4470), cyl(0.0026, 0.0020, segs=16) | move(0.160, 0.052, 0.4470)]
+_top_slots = [box(0.0048, 0.0010, 0.0007) | rot(0, 0, 25 + i * 35) | move(-0.160 + (i // 2) * 0.320, -0.052 + (i % 2) * 0.104, 0.4482) for i in range(4)]
+top_bolts = _top_screws
+  | mat("shell_screw", color=brass_bright, metallic=0.9, roughness=0.28)
+  | group("prism/cabinet")
+top_bolt_slots = _top_slots
+  | mat("pcb_black", color=pcb, metallic=0.35, roughness=0.48)
+  | group("prism/cabinet")
+top_vents = [box(0.220, 0.0032, 0.0018) | move(0, 0.020 + i * 0.010, 0.4464) for i in range(5)]
+  | mat("vent_shadow", color=void_dark, metallic=0.1, roughness=0.85)
+  | group("prism/cabinet")
+
+# ---------- 透明脚垫 ----------
+feet = [cyl(0.014, 0.016, segs=20) | move(-0.160, -0.040, 0.008), cyl(0.014, 0.016, segs=20) | move(0.160, -0.040, 0.008),
+        cyl(0.014, 0.016, segs=20) | move(-0.160, 0.040, 0.008), cyl(0.014, 0.016, segs=20) | move(0.160, 0.040, 0.008)]
+  | mat("pc_feet", color=pc_clear, metallic=0.2, roughness=0.25)
+  | group("prism/base")
+
+# ---------- 背面 ----------
+back_board = slab(0.400, 0.370, 0.018, 0, 0.231, 0.062, 0.070, segs=10)
+  | mat("pcb_back", color=pcb_deep, metallic=0.35, roughness=0.5)
+  | group("prism/back")
+
+_vents = [slab(0.240, 0.007, 0.003, -0.020, 0.150 + i * 0.026, 0.070, 0.074, segs=4) for i in range(7)]
+back_vents = _vents
+  | mat("vent_shadow", color=void_dark, metallic=0.1, roughness=0.85)
+  | group("prism/back")
+
+back_label = slab(0.100, 0.026, 0.004, 0.130, 0.340, 0.070, 0.073, segs=6)
+  | mat("back_label_prism", color=(0.55, 0.30, 0.12), metallic=0.6, roughness=0.4)
+  | group("prism/back")

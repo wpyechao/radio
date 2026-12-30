@@ -1,0 +1,257 @@
+# 1968 银橙太空 · 全球深夜电台
+# 尺寸单位：米；X 宽、Y 深（-Y 为正面）、Z 高
+units("m")
+
+# ---------- 材质 ----------
+silver = (0.72, 0.74, 0.76)
+silver_mid = (0.58, 0.60, 0.63)
+silver_dark = (0.32, 0.34, 0.37)
+gunmetal = (0.085, 0.10, 0.115)
+charcoal = (0.040, 0.046, 0.055)
+graphite = (0.075, 0.088, 0.10)
+orange = (0.96, 0.38, 0.12)
+orange_deep = (0.72, 0.24, 0.07)
+cream = (0.84, 0.80, 0.72)
+pearl = (0.88, 0.90, 0.91)
+ink = (0.10, 0.12, 0.15)
+void_dark = (0.012, 0.014, 0.018)
+teal_glass = (0.02, 0.055, 0.075)
+
+def disc(r, h, x, y, z, segs=40) = cyl(r, h, segs=segs) | rot(90, 0, 0) | move(x, y, z)
+def ring(R, r, x, y, z) = torus(R, r, segs=64, rings=10) | rot(90, 0, 0) | move(x, y, z)
+def slab(w, h, r, x, z, d0, d1, segs=10) = rect2d(w, h, at=(x, z), r=r, segs=segs) | extrude2d(d0, d1, plane="xz")
+
+# ---------- 银色舱体 ----------
+_shell2d = rect2d(0.76, 0.36, at=(0, 0.225), r=0.075, segs=14)
+cabinet = _shell2d
+  | extrude2d(-0.095, 0.095, plane="xz")
+  | bevel(outer_rim, 0.010, segs=3)
+  | mat("brushed_silver", color=silver, metallic=0.82, roughness=0.34)
+  | group("space/cabinet")
+
+# 右侧控制区底板
+front_panel_rim = slab(0.438, 0.336, 0.042, 0.140, 0.225, -0.101, -0.093)
+  | mat("panel_groove", color=silver_dark, metallic=0.75, roughness=0.42)
+  | group("space/panel")
+
+front_panel = slab(0.428, 0.326, 0.038, 0.140, 0.225, -0.1035, -0.096, segs=14)
+  | mat("panel_silver", color=silver_mid, metallic=0.78, roughness=0.30)
+  | group("space/panel")
+
+# ---------- 左：椭圆喇叭舱 ----------
+speaker_frame = slab(0.264, 0.309, 0.110, -0.165, 0.224, -0.104, -0.094, segs=16)
+  | mat("speaker_bezel_silver", color=silver_dark, metallic=0.85, roughness=0.30)
+  | group("space/speaker")
+
+speaker_orange_rim = slab(0.255, 0.300, 0.104, -0.165, 0.224, -0.1055, -0.099, segs=16)
+  | mat("orbit_orange", color=orange, metallic=0.45, roughness=0.32, emissive=(0.55, 0.16, 0.03), emissive_strength=0.25)
+  | group("space/speaker")
+
+speaker_cloth = slab(0.247, 0.292, 0.099, -0.165, 0.224, -0.1075, -0.101, segs=16)
+  | mat("speaker_mesh", color=charcoal, metallic=0.25, roughness=0.80)
+  | group("space/speaker")
+
+# 环形橙色轨道 + 横向橙条
+speaker_ring = ring(0.063, 0.0032, -0.165, -0.1095, 0.224)
+  | mat("orbit_orange_ring", color=orange, metallic=0.5, roughness=0.3, emissive=(0.6, 0.2, 0.04), emissive_strength=0.3)
+  | group("space/speaker")
+
+speaker_bar = box(0.124, 0.003, 0.0085) | move(-0.165, -0.1098, 0.224)
+  | mat("orbit_orange_bar", color=orange, metallic=0.5, roughness=0.3, emissive=(0.6, 0.2, 0.04), emissive_strength=0.3)
+  | group("space/speaker")
+
+speaker_dust = sphere(0.027, segs=36, rings=18) | scale(1, 0.46, 1) | move(-0.165, -0.112, 0.224)
+  | mat("satellite_cap", color=pearl, metallic=0.55, roughness=0.22)
+  | group("space/speaker")
+
+speaker_dust_ring = ring(0.028, 0.0022, -0.165, -0.1118, 0.224)
+  | mat("satellite_cap_ring", color=silver_dark, metallic=0.9, roughness=0.28)
+  | group("space/speaker")
+
+def screw(r, x, y, z, ang=0) = [(cyl(r, 0.0020, segs=18) | rot(90, 0, 0) | move(x, y, z)),
+  (box(r * 1.9, 0.0010, r * 0.62) | rot(0, ang, 0) | move(x, y - 0.0013, z))]
+speaker_frame_screws = screw(0.0020, -0.165, -0.1046, 0.376, 20) + screw(0.0020, -0.165, -0.1046, 0.072, -25) + screw(0.0020, -0.2946, -0.1046, 0.224, 50) + screw(0.0020, -0.0354, -0.1046, 0.224, -12)
+  | mat("satellite_cap_ring", color=silver_dark, metallic=0.9, roughness=0.28)
+  | group("space/speaker")
+
+# 铭牌（喇叭舱底部）
+brand_plate = slab(0.150, 0.026, 0.012, -0.165, 0.090, -0.111, -0.105, segs=14)
+  | mat("brand_plate_space", color=pearl, metallic=0.55, roughness=0.3)
+  | group("space/speaker")
+
+# ---------- 右上：刻度盘 ----------
+dial_bezel = slab(0.432, 0.101, 0.014, 0.120, 0.320, -0.108, -0.100, segs=14)
+  | mat("bezel_gunmetal", color=gunmetal, metallic=0.85, roughness=0.30)
+  | group("space/dial")
+
+dial_glass = slab(0.418, 0.088, 0.009, 0.120, 0.320, -0.1105, -0.105, segs=14)
+  | mat("dial_glass_space", color=teal_glass, metallic=0.25, roughness=0.2,
+        emissive=(0.06, 0.16, 0.22), emissive_strength=0.55)
+  | group("space/dial")
+
+dial_bezel_screws = screw(0.0020, 0.120, -0.1086, 0.3675, 20) + screw(0.0020, 0.120, -0.1086, 0.2725, -30) + screw(0.0020, -0.0925, -0.1086, 0.320, 55) + screw(0.0020, 0.3325, -0.1086, 0.320, -10)
+  | mat("satellite_cap_ring", color=silver_dark, metallic=0.9, roughness=0.28)
+  | group("space/dial")
+
+# ---------- 观测窗 ----------
+night_bezel = slab(0.250, 0.170, 0.016, 0.037, 0.185, -0.109, -0.100, segs=12)
+  | mat("bezel_gunmetal", color=gunmetal, metallic=0.85, roughness=0.30)
+  | group("space/window")
+
+night_glass = slab(0.238, 0.158, 0.011, 0.037, 0.185, -0.112, -0.106, segs=12)
+  | mat("night_glass", color=(0.030, 0.045, 0.075), metallic=0.2, roughness=0.16,
+        emissive=(0.06, 0.09, 0.18), emissive_strength=0.7)
+  | group("space/window")
+
+night_bezel_screws = screw(0.0020, 0.037, -0.1096, 0.267, 15) + screw(0.0020, 0.037, -0.1096, 0.103, -35) + screw(0.0020, -0.085, -0.1096, 0.185, 48) + screw(0.0020, 0.159, -0.1096, 0.185, -8)
+  | mat("satellite_cap_ring", color=silver_dark, metallic=0.9, roughness=0.28)
+  | group("space/window")
+
+# 电台铭条
+station_plate = slab(0.236, 0.024, 0.004, 0.037, 0.074, -0.107, -0.103, segs=8)
+  | mat("station_plate_space", color=(0.66, 0.68, 0.70), metallic=0.65, roughness=0.34)
+  | group("space/window")
+
+# ---------- 大调谐旋钮 ----------
+knob_rose = disc(0.062, 0.006, 0.250, -0.109, 0.199, segs=64)
+  | mat("knob_rose_silver", color=(0.72, 0.74, 0.76), metallic=0.8, roughness=0.26)
+  | group("space/knob")
+
+knob_rose_inner = disc(0.054, 0.005, 0.250, -0.113, 0.199, segs=56)
+  | mat("knob_rose_inner", color=graphite, metallic=0.5, roughness=0.42)
+  | group("space/knob")
+
+knob_rose_rim = ring(0.0615, 0.0018, 0.250, -0.1122, 0.199)
+  | mat("knob_ring_silver", color=silver, metallic=0.9, roughness=0.28)
+  | group("space/knob")
+
+_ticks = [box(0.0022, 0.003, 0.0075) | move(0, 0, 0.0585) | rot(0, i * 15, 0) | move(0.250, -0.1145, 0.199) for i in range(24)]
+dial_ticks_static = _ticks
+  | mat("knob_tick_orange", color=orange, metallic=0.45, roughness=0.3, emissive=(0.7, 0.25, 0.05), emissive_strength=0.45)
+  | group("space/knob")
+
+knob_grip = gear(40, m=0.0024, h=0.024) | rot(90, 0, 0) | move(0.250, -0.121, 0.199)
+  | mat("knob_gear_dark", color=graphite, metallic=0.5, roughness=0.42)
+  | group("space/knob")
+
+_rings = [ring(0.038, 0.002, 0.250, -0.1335, 0.199), ring(0.030, 0.0016, 0.250, -0.1342, 0.199)]
+knob_rings = _rings
+  | mat("knob_ring_silver", color=silver, metallic=0.9, roughness=0.28)
+  | group("space/knob")
+
+knob_cap = disc(0.020, 0.010, 0.250, -0.138, 0.199, segs=40)
+  | mat("knob_cap_orange", color=orange, metallic=0.35, roughness=0.3, emissive=(0.8, 0.26, 0.05), emissive_strength=0.45)
+  | group("space/knob")
+
+knob_cap_ring = ring(0.011, 0.0022, 0.250, -0.1435, 0.199)
+  | mat("knob_cap_ring_silver", color=pearl, metallic=0.95, roughness=0.22)
+  | group("space/knob")
+
+knob_pointer = box(0.020, 0.003, 0.0036) | move(0.250 - 0.040, -0.1355, 0.199)
+  | mat("pointer_ice", color=(0.93, 0.96, 0.98), metallic=0.3, roughness=0.25, emissive=(0.72, 0.84, 0.95), emissive_strength=0.8)
+  | group("space/knob")
+
+# ---------- 电源与信号 ----------
+switch_plate = slab(0.036, 0.024, 0.005, 0.185, 0.072, -0.108, -0.102, segs=10)
+  | mat("switch_plate_space", color=gunmetal, metallic=0.85, roughness=0.30)
+  | group("space/controls")
+
+switch_screws = screw(0.0016, 0.171, -0.1086, 0.072, 20) + screw(0.0016, 0.199, -0.1086, 0.072, -20)
+  | mat("satellite_cap_ring", color=silver_dark, metallic=0.9, roughness=0.28)
+  | group("space/controls")
+
+switch_well = slab(0.026, 0.014, 0.0035, 0.185, 0.072, -0.110, -0.107, segs=8)
+  | mat("switch_well", color=void_dark, metallic=0.2, roughness=0.72)
+  | group("space/controls")
+
+switch_lever = box(0.009, 0.007, 0.009) | move(0.181, -0.114, 0.072)
+  | mat("switch_lever_orange", color=orange, metallic=0.35, roughness=0.28, emissive=(0.85, 0.28, 0.06), emissive_strength=0.35)
+  | group("space/controls")
+
+power_text = text3d("POWER", height=0.0052, depth=0.0008) | rot(90, 0, 0) | move(0.185, -0.1048, 0.094)
+  | mat("ink_space", color=ink, metallic=0.1, roughness=0.6)
+  | group("space/controls")
+
+signal_text = text3d("SIGNAL", height=0.0052, depth=0.0008) | rot(90, 0, 0) | move(0.314, -0.1048, 0.094)
+  | mat("ink_space", color=ink, metallic=0.1, roughness=0.6)
+  | group("space/controls")
+
+_b1 = box(0.0028, 0.004, 0.007) | move(0.313, -0.1055, 0.0595)
+_b2 = box(0.0028, 0.004, 0.011) | move(0.318, -0.1055, 0.0615)
+_b3 = box(0.0028, 0.004, 0.016) | move(0.323, -0.1055, 0.064)
+_b4 = box(0.0028, 0.004, 0.011) | move(0.328, -0.1055, 0.0615)
+_b5 = box(0.0028, 0.004, 0.007) | move(0.333, -0.1055, 0.0595)
+signal_bars = [_b1, _b2, _b3, _b4, _b5]
+  | mat("signal_bars", color=orange, metallic=0.3, roughness=0.32, emissive=(0.85, 0.30, 0.06), emissive_strength=0.4)
+  | group("space/controls")
+
+# 右上角绿色指示灯
+power_led = disc(0.006, 0.003, 0.344, -0.1045, 0.099, segs=20)
+  | mat("led_green", color=(0.45, 0.95, 0.55), metallic=0.1, roughness=0.25, emissive=(0.3, 0.9, 0.4), emissive_strength=0.8)
+  | group("space/controls")
+
+# ---------- 顶部提手 / 通风口 / 天线 ----------
+handle_bar = slab(0.172, 0.016, 0.008, -0.006, 0.414, -0.036, -0.004, segs=10)
+  | mat("handle_chrome", color=pearl, metallic=0.95, roughness=0.2)
+  | group("space/top")
+
+_hb = [box(0.018, 0.032, 0.010) | move(-0.076, -0.020, 0.407), box(0.018, 0.032, 0.010) | move(0.064, -0.020, 0.407)]
+handle_brackets = _hb
+  | mat("handle_bracket", color=silver_dark, metallic=0.9, roughness=0.28)
+  | group("space/top")
+
+top_vent = box(0.150, 0.030, 0.003) | move(-0.006, -0.062, 0.4055)
+  | mat("top_vent_dark", color=charcoal, metallic=0.5, roughness=0.6)
+  | group("space/top")
+
+top_vent_trim = [box(0.160, 0.003, 0.0025) | move(-0.006, -0.080, 0.4072), box(0.160, 0.003, 0.0025) | move(-0.006, -0.044, 0.4072)]
+  | mat("handle_chrome", color=pearl, metallic=0.95, roughness=0.2)
+  | group("space/top")
+
+_holes = [box(0.005, 0.008, 0.002) | move(-0.072 + i * 0.011, -0.062, 0.4075) for i in range(13)]
+top_vents = _holes
+  | mat("vent_shadow", color=void_dark, metallic=0.1, roughness=0.85)
+  | group("space/top")
+
+antenna_base = cyl(0.010, 0.014, segs=20) | move(0.335, 0, 0.408)
+  | mat("antenna_chrome", color=pearl, metallic=1.0, roughness=0.2)
+  | group("space/top")
+
+antenna_collar = torus(0.0108, 0.0020, segs=28, rings=8) | move(0.335, 0, 0.4132)
+  | mat("antenna_chrome", color=pearl, metallic=1.0, roughness=0.2)
+  | group("space/top")
+
+antenna_rod = cyl(0.0028, 0.140, segs=12) | rot(0, 16, 0) | move(0.335 + 0.070 * sin(16 * pi / 180), 0, 0.412 + 0.070 * cos(16 * pi / 180))
+  | mat("antenna_chrome", color=pearl, metallic=1.0, roughness=0.18)
+  | group("space/top")
+
+antenna_tip = sphere(0.0052, segs=16, rings=8) | move(0.335 + 0.140 * sin(16 * pi / 180), 0, 0.412 + 0.140 * cos(16 * pi / 180))
+  | mat("antenna_chrome", color=pearl, metallic=1.0, roughness=0.18)
+  | group("space/top")
+
+# ---------- 外撇细腿 ----------
+_leg = cyl(0.0058, 0.0602, segs=16)
+_foot = sphere(0.0085, segs=16, rings=8) | scale(1, 0.55, 1)
+legs = [_leg | rot(0, 41.6, 0) | move(-0.285, -0.040, 0.0225), _leg | rot(0, -41.6, 0) | move(0.285, -0.040, 0.0225),
+        _leg | rot(0, 41.6, 0) | move(-0.285, 0.052, 0.0225), _leg | rot(0, -41.6, 0) | move(0.285, 0.052, 0.0225)]
+  | mat("leg_silver", color=silver, metallic=0.9, roughness=0.26)
+  | group("space/base")
+
+feet = [_foot | move(-0.305, -0.040, 0.0045), _foot | move(0.305, -0.040, 0.0045),
+        _foot | move(-0.305, 0.052, 0.0045), _foot | move(0.305, 0.052, 0.0045)]
+  | mat("rubber_feet", color=(0.045, 0.048, 0.052), metallic=0.0, roughness=0.82)
+  | group("space/base")
+
+# ---------- 背面 ----------
+back_board = slab(0.660, 0.290, 0.050, 0, 0.225, 0.094, 0.101, segs=12)
+  | mat("back_silver", color=silver_dark, metallic=0.8, roughness=0.42)
+  | group("space/back")
+
+_vents = [slab(0.280, 0.007, 0.003, -0.020, 0.150 + i * 0.026, 0.101, 0.104, segs=4) for i in range(7)]
+back_vents = _vents
+  | mat("vent_shadow", color=void_dark, metallic=0.1, roughness=0.85)
+  | group("space/back")
+
+back_label = slab(0.100, 0.026, 0.005, 0.230, 0.340, 0.101, 0.104, segs=6)
+  | mat("back_label_space", color=orange_deep, metallic=0.6, roughness=0.4)
+  | group("space/back")
