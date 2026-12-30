@@ -43,7 +43,7 @@
 - 天气：Open-Meteo 实时当前天气，19 城批量请求，结果在 `localStorage` 缓存 15 分钟；失败时沿用缓存。
 - 月相：本地计算朔望月周期；南半球台站自动左右镜像月相。
 - 当地时间：`Intl.DateTimeFormat` 按台站 IANA 时区实时刷新。
-- 声音：MP3 / AAC 直连；HLS 台站由本地 `assets/vendor/hls.min.js`（hls.js 1.7.5，Apache-2.0，见 `hls.js.LICENSE`）接入；调台间隙播放 Web Audio 合成的短波静电与雨声。
+- 声音：MP3 / AAC 直连；HLS 台站由 npmmirror 上的 `hls.js@1.7.5`（`https://registry.npmmirror.com/hls.js/1.7.5/files/dist/hls.min.js`，Apache-2.0）接入；调台间隙播放 Web Audio 合成的短波静电与雨声。
 - 界面：纯 HTML / CSS / Canvas，无框架、无构建；`styles.css` 为 1938 黄金年代基础机身，`skins.css` 承载换肤面板与其余 7 台整机；字体文件及 OFL 许可位于 `assets/fonts/`。
 
 ## 3D 机身（8 套年代整机）

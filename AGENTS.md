@@ -5,7 +5,7 @@
 - 纯静态单页，无构建、无框架；8 套年代皮肤 + 19 路网络电台 + 实时天气/月相。
 - 8 套皮肤全部接入 3D 整机：`models/<name>.sculta` → Sculta 导出 GLB → `tools/pack-model.mjs` 生成内嵌 `assets/models/<name>.glb.js` → `assets/radio3d.js` 按当前 `html[data-skin]` 渲染。
 - 当前验证基线（2026-12-30）：`check-3d` 8 套桌面交互 + 移动端全绿；`check-file` 8 套 `file://` 全绿；`check-skins` / `check-input` / `measure golden` 通过。
-- 页面运行时不引入构建工具；Three.js 走 `index.html` importmap 指向 npmmirror：`https://registry.npmmirror.com/three/0.169.0/files/`（`three` 与 `three/addons/`）。
+- 页面运行时不引入构建工具；Three.js 走 `index.html` importmap 指向 npmmirror：`https://registry.npmmirror.com/three/0.169.0/files/`（`three` 与 `three/addons/`）；hls.js 1.7.5 同样走 npmmirror：`https://registry.npmmirror.com/hls.js/1.7.5/files/dist/hls.min.js`，本地不再保留 `assets/vendor/hls.min.js`。
 - 页面入口：`index.html` + `app.js` + `styles.css`（基础机身与 3D 覆盖层）+ `skins.css`（换肤面板与其余皮肤）。
 
 ## 模型对应
