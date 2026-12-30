@@ -3709,6 +3709,12 @@
     }, { capture: true, passive: true });
   });
 
+  // 关掉浏览器整页双指缩放（iOS Safari 不认 user-scalable=no，靠 gesture 事件拦；
+  // canvas 的 touch-action:none 与 pointer 事件不受影响，模型双指缩放照常）
+  ["gesturestart", "gesturechange", "gestureend"].forEach((type) => {
+    document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+  });
+
   applySkin(document.documentElement.dataset.skin || "golden", { persist: false });
   buildKnobTicks();
   buildDial();

@@ -65,12 +65,15 @@ html {
   min-height: 100%;
   background: #080604;
   -webkit-text-size-adjust: 100%;
+  /* 禁止浏览器整页双指缩放/双击放大；3D canvas 自带 touch-action:none，模型双指缩放不受影响 */
+  touch-action: pan-x pan-y;
 }
 
 body {
   min-height: 100%;
   margin: 0;
   overflow-x: hidden;
+  touch-action: pan-x pan-y;
   background: #080604;
   color: var(--cream);
   font-family: "Noto Serif SC", "Songti SC", "SimSun", serif;
