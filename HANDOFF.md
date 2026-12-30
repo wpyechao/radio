@@ -1,6 +1,6 @@
 # HANDOFF · 全球深夜电台（radio）
 
-> 状态快照：2026-12-30，线上提交 `46547e7`：移动端竖屏清晰度提升（高 DPR 按预算跑 3x、低端机静态降档、掉帧自动退档、舞台两层与屏幕贴图升分辨率）+ 手机端（≤720px）底部左右切台键。工作区**未提交**：禁止浏览器整页双指缩放（viewport `maximum-scale=1, user-scalable=no` + `html/body touch-action: pan-x pan-y` + `app.js` 拦 iOS `gesture*` 事件；canvas 模型双指缩放保留）。其上 `e531ec6` 已含：真实扫台 / 音频驱动信号柱 / 电子管预热 / 啸叫·雨底噪·信号柱配色优化 / 5 台信号柱几何修复 / 音量锁 0.68 / 常驻天气昼夜面板（8 项，“雨”= drizzle，机顶溅水加强） / 2D 舞台 + 机身前前景层 + 3D 屏幕天气 + 直接光与闪电联动；雨夜冷光已移除、`envIntensity` 恒 0.68；小雪机顶积雪两版尝试后已整块回滚。详细约定、材质参数与验证脚本见 `AGENTS.md` / `README.md`。
+> 状态快照：2026-12-31，线上提交 `a61e8b1`（已提交 + 推送 + 部署，工作区干净）：禁止浏览器整页双指缩放（viewport `maximum-scale=1, user-scalable=no` + `html/body touch-action: pan-x pan-y` + `app.js` 拦 iOS `gesture*` 事件；canvas 模型双指缩放保留）。其上 `46547e7`：移动端竖屏清晰度提升（高 DPR 按预算跑 3x、低端机静态降档、掉帧自动退档、舞台两层与屏幕贴图升分辨率）+ 手机端（≤720px）底部左右切台键；`e531ec6`：真实扫台 / 音频驱动信号柱 / 电子管预热 / 啸叫·雨底噪·信号柱配色优化 / 5 台信号柱几何修复 / 音量锁 0.68 / 常驻天气昼夜面板（8 项，“雨”= drizzle，机顶溅水加强） / 2D 舞台 + 机身前前景层 + 3D 屏幕天气 + 直接光与闪电联动；雨夜冷光已移除、`envIntensity` 恒 0.68；小雪机顶积雪两版尝试后已整块回滚。详细约定、材质参数与验证脚本见 `AGENTS.md` / `README.md`。
 
 ## 定位
 
@@ -23,7 +23,7 @@
 
 ## 当前状态
 
-- 线上：<https://radio.impyc.cn/>，已同步 `46547e7`（2026-12-31 部署，`git archive` 已排除 `assets/models/*.glb` 原始导出，只传 `.glb.js`）；HTTPS 200、gzip、`Cache-Control: no-cache` 正常，`index.html/styles.css/skins.css/assets/stage.js/assets/radio3d.js` 含新版本标记（`radio3dPrev`、`pixelRatioFor`、`skyBudget`、`--step-accent`）校验通过。
+- 线上：<https://radio.impyc.cn/>，已同步 `a61e8b1`（2026-12-31 部署，`git archive` 已排除 `assets/models/*.glb` 原始导出，只传 `.glb.js`）；HTTPS 200、gzip、`Cache-Control: no-cache` 正常，`index.html` 含 `user-scalable=no`、`styles.css` 含 `touch-action: pan-x pan-y`、`app.js` 含 `gesturestart`，线上标记校验通过。
 - 本地回归全绿（改动后）：`check-tuning`、`check-weather-lab`、`check-stage`（新增）、`check-3d`、`check-file`（8 套 `file://`）、`check-favorites`、`check-skins`、`audit-models`（含信号柱新规则）、`measure golden`。
 - 本轮改动：真实扫台、音频驱动信号柱、电子管预热；啸叫随机化（双正弦拍频 + 谐波 + 气流噪 + 随机停顿/漂移）、雨底噪 0.058→0.02、信号柱每皮肤专属配色 + `aBarTh` 阶梯点亮、移除雨夜冷光；5 台（gothic/golden/space/clear/neon）信号柱穿模/越界修复并重导 GLB；修复三个 AudioContext 导致 HLS 流请求延迟（共享后 ~190ms）与同台松手重载；锁台增益 0.84→0.68；天气/昼夜面板常驻；`assets/stage.js` 舞台 + 前景层 + 3D 屏幕天气 + 直接光/闪电联动；天气面板 10→8 项并“雨”档机顶溅水加强；小雪机顶积雪两版实现（2D 凸包 / 3D 上表面 shell）均因观感不达标整块移除，代码与文档已清干净。
 
@@ -63,5 +63,5 @@ Remove-Item -LiteralPath work/radio-site.tar.gz
 
 ## 待办
 
-- 本地验收“禁止整页双指缩放”改动 → commit + push + 部署。可选：镜头进入动画与材质微调；雨夜冷光待以后单独开专项（本次只做直接光调制+闪电同步，`envIntensity` 保持 0.68）；小雪机顶积雪如需重做必须换全新方案（见 AGENTS.md）。移动端清晰度与底部切台键已上线 `46547e7`。
+- 可选：镜头进入动画与材质微调；雨夜冷光待以后单独开专项（本次只做直接光调制+闪电同步，`envIntensity` 保持 0.68）；小雪机顶积雪如需重做必须换全新方案（见 AGENTS.md）。移动端清晰度、底部切台键、禁整页缩放均已上线（`46547e7` / `a61e8b1`）。
 - npm 自动发包（2FA/邮件验证码流程繁琐）暂缓，当前继续用本地内嵌 `assets/models/*.glb.js` + 静态部署。
