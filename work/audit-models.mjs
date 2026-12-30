@@ -6,6 +6,25 @@ const modelsDir = path.join(root, "models");
 const args = process.argv.slice(2);
 const dump = args.includes("--dump");
 const only = args.find((arg) => !arg.startsWith("--"));
+const radioSource = fs.readFileSync(path.join(root, "assets/radio3d.js"), "utf8");
+const motionMatch = radioSource.match(/const SPEAKER_MOTION = (\{[\s\S]*?\n\});/);
+if (!motionMatch) throw new Error("SPEAKER_MOTION missing from assets/radio3d.js");
+const SPEAKER_MOTION = Function(`"use strict"; return (${motionMatch[1]});`)();
+
+// 活动组的边界与前方不可穿透的固定件；Sculta 坐标中 y0 越小越靠前
+const SPEAKER_GUARDS = {
+  gothic: {
+    bounds: "speaker_frame",
+    blockers: ["brand_back", "brand_plate", "rose_glass", "rose_spokes", "rose_rings", "rose_gems", "rose_hub", "rose_hub_gem"]
+  },
+  golden: { bounds: "speaker_frame", blockers: ["brand_plate", "brand_rivets"] },
+  seafoam: { bounds: "speaker_frame", blockers: ["brand_plate"] },
+  space: { bounds: "speaker_frame", blockers: ["brand_plate"] },
+  neon: { bounds: "left_panel", blockers: ["brand_plate", "brand_rim"] },
+  clear: { bounds: "speaker_frame", blockers: ["brand_plate"] },
+  alu: { bounds: "speaker_frame", blockers: ["brand_plate"] },
+  prism: { bounds: "speaker_frame", blockers: ["brand_plate"] }
+};
 
 function parseGlb(file) {
   const buffer = fs.readFileSync(file);
@@ -219,6 +238,73 @@ function auditRules(model) {
   pairNote("knob-station", modules.knob, modules.station);
   pairNote("station-window", modules.station, modules.window);
   pairNote("dial-window", modules.dial, modules.window);
+
+  // 6) 播放弹动：8 套皮肤的活动喇叭组在最大幅度下不得越出喇叭舱，也不得穿到前置固定件前面
+  const skin = model.name.replace(/-\d+$/, "");
+  const motion = SPEAKER_MOTION[skin];
+  const guard = SPEAKER_GUARDS[skin];
+  if (!motion || !guard) {
+    failures.push(`speaker-motion: missing config for ${skin}`);
+  } else {
+    const active = [];
+    for (const partName of motion.parts) {
+      const b = parts.get(partName);
+      if (!b) failures.push(`speaker-motion: missing part ${partName}`);
+      else active.push([partName, b]);
+    }
+    const bounds = parts.get(guard.bounds);
+    if (!bounds) failures.push(`speaker-motion: missing bounds ${guard.bounds}`);
+    if (!active.length || !bounds) return { failures, notes, cabinet: cabEntry[0] };
+    const activeUnion = union(...active.map(([, b]) => b));
+    const cx = (activeUnion.x0 + activeUnion.x1) / 2;
+    const cz = (activeUnion.z0 + activeUnion.z1) / 2;
+    const activeNames = new Set(motion.parts);
+    const activeFront = Math.min(...active.map(([, b]) => b.y0));
+    for (const [name, b] of parts) {
+      if (activeNames.has(name) || !/^(speaker_|grille_|weave_|hub_|left_panel$)/.test(name)) continue;
+      if (/^(brand_|rose_)/.test(name)) continue;
+      if (activeFront > b.y0 + 0.0005) {
+        failures.push(`speaker-motion: active group sits behind fixed ${name} by ${((activeFront - b.y0) * 1000).toFixed(1)}mm`);
+      }
+    }
+    const scale = 1 + motion.scale;
+    const push = motion.push || 0;
+    const moved = active.map(([name, b]) => {
+      const out = {
+        x0: cx + (b.x0 - cx) * scale,
+        x1: cx + (b.x1 - cx) * scale,
+        z0: cz + (b.z0 - cz) * scale,
+        z1: cz + (b.z1 - cz) * scale,
+        y0: b.y0 - push,
+        y1: b.y1 - push
+      };
+      const margins = [out.x0 - bounds.x0, bounds.x1 - out.x1, out.z0 - bounds.z0, bounds.z1 - out.z1];
+      const worst = Math.min(...margins);
+      if (worst < -0.0002) {
+        failures.push(`speaker-motion: ${name} exceeds ${guard.bounds} by ${(-worst * 1000).toFixed(1)}mm at max pulse`);
+      }
+      return [name, out, worst];
+    });
+    let minMargin = Math.min(...moved.map(([, , margin]) => margin));
+    let minBlockClear = Infinity;
+    for (const blockerName of guard.blockers) {
+      const blocker = parts.get(blockerName);
+      if (!blocker) {
+        failures.push(`speaker-motion: missing blocker ${blockerName}`);
+        continue;
+      }
+      for (const [name, out] of moved) {
+        if (xzGap(out, blocker) >= 0) continue;
+        const clearance = out.y0 - blocker.y0;
+        minBlockClear = Math.min(minBlockClear, clearance);
+        if (clearance < -0.00005) {
+          failures.push(`speaker-motion: ${name} protrudes ${(-clearance * 1000).toFixed(1)}mm past ${blockerName} at max pulse`);
+        }
+      }
+    }
+    const blockNote = Number.isFinite(minBlockClear) ? ` blocker-clear=${(minBlockClear * 1000).toFixed(1)}mm` : "";
+    notes.push(`speaker-motion=${(motion.scale * 100).toFixed(1)}%/${(motion.push * 1000).toFixed(1)}mm bounds-margin=${(minMargin * 1000).toFixed(1)}mm${blockNote}`);
+  }
   return { failures, notes, cabinet: cabEntry[0] };
 }
 

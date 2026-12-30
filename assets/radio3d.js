@@ -17,6 +17,19 @@ const FIT_MARGIN_X = 0.93;
 const FIT_MARGIN_Y = 0.88;
 const SKIN_FALLBACK = "golden";
 
+// 播放时参与“喇叭呼吸”的可见前脸组件；scale 为最大 XY 缩放增量，push 为最大 +Z 前移（米）
+// gothic / alu 前方紧贴铭牌与玫瑰窗，只做 XY 呼吸不前推，避免穿帮
+const SPEAKER_MOTION = {
+  gothic: { parts: ["speaker_cloth", "grille_bars"], scale: 0.018, push: 0 },
+  golden: { parts: ["speaker_rings", "speaker_dust"], scale: 0.020, push: 0.0018 },
+  seafoam: { parts: ["grille_center", "grille_hub", "hub_rings", "hub_dot"], scale: 0.020, push: 0.0018 },
+  space: { parts: ["speaker_ring", "speaker_bar", "speaker_dust", "speaker_dust_ring"], scale: 0.020, push: 0.0018 },
+  neon: { parts: ["speaker_inner", "speaker_neon_left", "speaker_neon_right", "speaker_orb"], scale: 0.022, push: 0.0018 },
+  clear: { parts: ["speaker_cone_outer", "speaker_ring", "speaker_mid", "speaker_mid_ring", "speaker_inner", "speaker_dust"], scale: 0.020, push: 0.0018 },
+  alu: { parts: ["speaker_cloth", "weave_cross", "weave_ribs"], scale: 0.016, push: 0 },
+  prism: { parts: ["speaker_cone", "speaker_orange_ring", "speaker_cream_ring", "speaker_brass_ring", "speaker_gold_disc", "speaker_coil_ring", "speaker_coil", "speaker_coil_rings", "speaker_dust"], scale: 0.020, push: 0.0018 }
+};
+
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 // ---------- 铭牌配色 ----------
@@ -1521,6 +1534,7 @@ function boot() {
     pointerTarget: 0,
     vibe: 0,
     vibeTime: 0,
+    speakerPush: 0,
     powerKey: "",
     skin: SKIN_FALLBACK,
     loadedSkin: null,
@@ -1566,9 +1580,8 @@ function boot() {
     knobHit: null,
     switchWorld: null,
     bodyBase: null,
-    speakerMesh: null,
-    speakerBase: null,
-    speakerCenter: null,
+    speakerParts: [],
+    speakerMotion: null,
     blob: null,
     floor: null,
     cfg: null,
@@ -1757,13 +1770,13 @@ function boot() {
     refs.knobHit = null;
     refs.switchWorld = null;
     refs.bodyBase = null;
-    refs.speakerMesh = null;
-    refs.speakerBase = null;
-    refs.speakerCenter = null;
+    refs.speakerParts = [];
+    refs.speakerMotion = null;
     refs.cfg = null;
     state.powerKey = "";
     state.vibe = 0;
     state.vibeTime = 0;
+    state.speakerPush = 0;
     resetLive();
   }
 
@@ -2003,11 +2016,31 @@ function boot() {
 
     refs.knobTargets = meshes.filter((mesh) => mesh.name.startsWith("knob_"));
     refs.switchTargets = Array.from(SWITCH_NAMES).map((name) => byName.get(name)).filter(Boolean);
-    const speakerMesh = byName.get("speaker_cloth") || byName.get("speaker_orb");
-    if (speakerMesh) {
-      refs.speakerMesh = speakerMesh;
-      refs.speakerBase = speakerMesh.position.clone();
-      refs.speakerCenter = new THREE.Box3().setFromObject(speakerMesh).getCenter(new THREE.Vector3());
+    const motion = SPEAKER_MOTION[cfg.skin];
+    if (motion) {
+      const parts = [...new Set(motion.parts.map((name) => byName.get(name)).filter(Boolean))];
+      if (parts.length) {
+        model.updateMatrixWorld(true);
+        const groupBox = new THREE.Box3();
+        for (const part of parts) groupBox.expandByObject(part);
+        const centerWorld = groupBox.getCenter(new THREE.Vector3());
+        const pivot = new THREE.Vector3();
+        const pushAxis = new THREE.Vector3(0, 0, 1);
+        refs.speakerParts = parts.map((mesh) => {
+          const parent = mesh.parent || model;
+          parent.updateWorldMatrix(true, false);
+          pivot.copy(centerWorld).applyMatrix4(parent.matrixWorld.clone().invert());
+          const parentQuat = parent.getWorldQuaternion(new THREE.Quaternion());
+          return {
+            mesh,
+            basePos: mesh.position.clone(),
+            baseScale: mesh.scale.clone(),
+            pivot: pivot.clone(),
+            pushAxis: pushAxis.clone().applyQuaternion(parentQuat.invert())
+          };
+        });
+        refs.speakerMotion = motion;
+      }
     }
 
     // 以旋钮罩中心为轴，指针绕 Z 旋转
@@ -2258,24 +2291,28 @@ function boot() {
     if (state.vibe > 0) state.vibeTime += dt;
     const amp = state.vibe;
     const t = state.vibeTime;
-    const pulse = Math.pow(Math.abs(Math.sin(t * 3.9)), 2.1);
-    const breathe = 0.85 + 0.15 * Math.sin(t * 1.7);
+    const pulse = Math.pow(Math.abs(Math.sin(t * 3.7)), 1.8);
+    const breathe = 0.86 + 0.14 * Math.sin(t * 1.7);
     const body = refs.bodyBase;
     if (model && body) {
-      model.position.set(body.x, body.y + pulse * 0.00042 * amp, body.z + pulse * 0.00012 * amp);
+      model.position.set(body.x, body.y + pulse * 0.0014 * amp, body.z + pulse * 0.0004 * amp);
       model.rotation.set(body.rx, body.ry, body.rz);
     }
-    const speaker = refs.speakerMesh;
-    const speakerBase = refs.speakerBase;
-    const speakerCenter = refs.speakerCenter;
-    if (speaker && speakerBase && speakerCenter) {
-      const scale = 1 + pulse * 0.011 * amp * breathe;
-      speaker.scale.setScalar(scale);
-      speaker.position.set(
-        speakerBase.x + speakerCenter.x * (1 - scale),
-        speakerBase.y + speakerCenter.y * (1 - scale),
-        speakerBase.z + speakerCenter.z * (1 - scale) + pulse * 0.0008 * amp
-      );
+    state.speakerPush = 0;
+    const motion = refs.speakerMotion;
+    if (motion && refs.speakerParts.length) {
+      const scale = 1 + pulse * motion.scale * amp * breathe;
+      const push = pulse * motion.push * amp;
+      state.speakerPush = push;
+      for (const part of refs.speakerParts) {
+        const { mesh, basePos, baseScale, pivot, pushAxis } = part;
+        mesh.scale.set(baseScale.x * scale, baseScale.y * scale, baseScale.z);
+        mesh.position.set(
+          basePos.x + pivot.x * (1 - scale) + pushAxis.x * push,
+          basePos.y + pivot.y * (1 - scale) + pushAxis.y * push,
+          basePos.z + pivot.z * (1 - scale) + pushAxis.z * push
+        );
+      }
     }
   }
 
@@ -2641,6 +2678,7 @@ function boot() {
       };
     },
     getState() {
+      const speaker = refs.speakerParts[0];
       return {
         on: state.on,
         ready: state.ready,
@@ -2655,8 +2693,9 @@ function boot() {
         signalEmissive: refs.signalMat?.emissiveIntensity ?? 0,
         pointerRot: state.pointerRot,
         vibe: state.vibe,
-        speakerZ: refs.speakerMesh?.position.z ?? 0,
-        speakerScale: refs.speakerMesh?.scale.x ?? 1,
+        speakerParts: refs.speakerParts.length,
+        speakerZ: state.speakerPush,
+        speakerScale: speaker ? speaker.mesh.scale.x / speaker.baseScale.x : 1,
         bodyY: model?.position.y ?? 0,
         bodyZ: model?.position.z ?? 0,
         view: { az: view.az, pol: view.pol, zoom: view.zoom }

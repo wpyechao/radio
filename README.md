@@ -9,7 +9,7 @@
 - 拖动机身右侧大旋钮换台；`←` / `→` 切电台（左减右增），`↑` / `↓` 调整俯仰，鼠标 / 单指拖动空白处旋转机身（跟手无缓动），滚轮 / 双指 / `+` `-` 缩放，双击空白或按 `Home` / `0` 复位视角，右下角有「全屏 / 复位」。
 - 右上角「收藏」展开收藏面板，点「收藏当前」收藏当前台、点收藏项一键切换、`×` 取消，`Esc` / 点外部收起；收藏按电台 `id` 存 `localStorage`（`night-radio:favorites:v1`），刷新后保留。也可用 `?skin=…&station=…` 直接指定皮肤与电台。
 - 点击 3D 机身电源开关或按空格开机；切台 / 拖旋钮松手也会自动开机。页面打开即显示当前皮肤的全屏 3D 机身，没有 2D 视图切换。
-- 开关机与拧旋钮带有 Web Audio 合成的拟物音效：拨杆咔哒、棘轮走齿与到位吸附声（不依赖外部音频文件，增益对齐电台 BGM 并带软限幅）；开机先响拨杆声，约 150ms 后才接入并播放电台，延迟内关机不会漏出声音。电台真正播放时，3D 机身随节拍做很轻的上下弹动，喇叭振膜约 1% 鼓起；停播平滑回位（没有高频抖动）。
+- 开关机与拧旋钮带有 Web Audio 合成的拟物音效：拨杆咔哒、棘轮走齿与到位吸附声（不依赖外部音频文件，增益对齐电台 BGM 并带软限幅）；开机先响拨杆声，约 150ms 后才接入并播放电台，延迟内关机不会漏出声音。电台真正播放时，3D 机身随节拍做很轻的上下弹动，8 套机身的可见喇叭组都会做 1.6%–2.2% 的呼吸缩放（gothic/alu 因铭牌紧贴只缩放、不前推，其余最多前推 1.8mm）；停播平滑回位（没有高频抖动、不穿模）。
 - 转到当地正在下雨的台，观测窗、指针、机身冷光会一起转蓝。
 - 左上角年代按钮展开换肤面板：点选或方向键切换，`Esc` / 点外部收起，选择会记住。`?skin=gothic|golden|seafoam|space|neon|clear|alu|prism` 可直接打开指定皮肤；旧 `?model=` 别名仍兼容。换肤会实时替换成另一台年代整机，不重建渲染器。
 
@@ -72,8 +72,8 @@
 - 运行时：`assets/radio3d.js`（经典脚本，无构建）在页面加载后自动进入 3D，按当前 `html[data-skin]` 加载对应 `assets/models/<file>.glb.js`，按文件缓存；换肤只加载目标模型。`index.html` 的 importmap 指向 npmmirror 阿里云源 `https://registry.npmmirror.com/three/0.169.0/files/`。
 - 视图与相机：`#radio3d` 以 `position: fixed; inset: 0; height: 100dvh` 覆盖整个视口，「全屏」按钮再调用原生 Fullscreen API；相机由 `orbitFit(az, pol)` 按当前模型的实际包围盒与顶点逐角度求最小安全距离（横向 / 纵向分别留 7% / 12% 边距），任意机型、角度和俯仰下整机始终完整入镜。极角限制 `[1.05, 1.5]`，缩放 `[0.68, 1.85]`，拖拽时 `az/pol` 同步写入当前值与目标值（跟手无滞后、无自动晃动）。
 - 交互拾取：所有 `knob_*` 网格组成调频旋钮（`knob_pointer` 绕 `knob_rose` 中心旋转），`switch_plate / switch_well / switch_lever` 为电源开关；控件屏幕坐标由模型投影实时计算，不写死位置。旋钮按投影圆心计算角度增量，拖动时 `NightRadio.tunePreview()` 实时换台并转动指针，松手 `tuneCommit()` 吸附电台；开关、空格调用 `NightRadio.togglePower()`。
-- 状态联动：`syncPower()` 以 `#soundButton[data-state="on"]` 为准（仅 `on` 才算开机，`error` 时开关回落），按每台模型配置同步拨杆位移、杆与信号柱的自发光；`tick` 每帧同步一次，开关与切台自动开机时拨杆、信号柱立即响应。`window.Radio3D.getState()` 返回当前 `skin / targetSkin / model / leverX / signalEmissive / pointerRot / vibe / speakerScale / bodyY / bodyZ / view` 等状态，`locate()` 返回当前旋钮、开关的屏幕坐标。
-- 播放弹动：`advanceVibration(dt)` 读 `#console.is-playing` 做平滑淡入淡出；约 0.8 秒一次的柔和脉冲让整机上下轻弹约 0.4mm（无旋转），喇叭振膜 `speaker_cloth`（neon 为 `speaker_orb`）绕自身中心轻微鼓起约 1%，停播后平滑回到基准位置/缩放。
+- 状态联动：`syncPower()` 以 `#soundButton[data-state="on"]` 为准（仅 `on` 才算开机，`error` 时开关回落），按每台模型配置同步拨杆位移、杆与信号柱的自发光；`tick` 每帧同步一次，开关与切台自动开机时拨杆、信号柱立即响应。`window.Radio3D.getState()` 返回当前 `skin / targetSkin / model / leverX / signalEmissive / pointerRot / vibe / speakerParts / speakerScale / speakerZ / bodyY / bodyZ / view` 等状态，`locate()` 返回当前旋钮、开关的屏幕坐标。
+- 播放弹动：`advanceVibration(dt)` 读 `#console.is-playing` 做平滑淡入淡出；约 0.8 秒一次的柔和脉冲让整机上下轻弹约 1.4mm、前后约 0.4mm（无旋转）。每套皮肤按 `SPEAKER_MOTION` 取可见前脸组件成组呼吸：`gothic` 为格栅条+喇叭布（1.8%/不前推）、`golden` 为同心纹+防尘帽（2.0%/1.8mm）、`seafoam` 为中央格栅轮毂（2.0%/1.8mm）、`space` 为轨道环+横杆+防尘帽（2.0%/1.8mm）、`neon` 为双霓虹环+内盘+中心球（2.2%/1.8mm）、`clear` 为锥盆组（2.0%/1.8mm）、`alu` 为喇叭布+编织压线（1.6%/不前推）、`prism` 为锥盆/多环/线圈/防尘帽（2.0%/1.8mm）。缩放只作用于 X/Y 并绕组合包围盒中心，Z 仅叠加前推；停播后平滑回到基准位置/缩放，组件在动画中不会越出喇叭舱或穿到铭牌/玫瑰窗前面。
 - 材质与主题：每台有独立灯光、刻度盘与铭牌配色、PBR 参数；运行时用程序化 Canvas 纹理补齐拉丝金属、黄铜包浆、微颗粒漆面、皮革压纹、织物经纬、纸纤锥盆和乌木木纹，并按部件名重置金属度 / 粗糙度 / 环境反射（`finishMaterials`），配合自建暗色摄影棚环境贴图（`makeStudioEnvironment`）让金属高光与塑料粗糙度更接近真实材质，不依赖外部贴图、`file://` 可用。胡桃木与织纹喇叭布覆盖仅用于 `golden`。8 台模型还补齐了实体的螺丝、乳钉、旋钮车纹、金属箍、铆钉、散热槽、走线与焊盘等硬件细节。刻度与指针跟随当前频率，观测窗读取城市、当地时间、天气与月相，换台时同步刷新。
 - 刻度盘为低金属度、高粗糙度的哑光丝印材质（`dialPbr` / `dialEnv` 见 `MODELS`），避免主光与环境贴图在玻璃上形成高光带遮挡数字；夜景观测窗保留轻微玻璃光泽。
 - 换肤：切换皮肤时释放旧几何 / 材质 / 纹理并加载当前皮肤对应模型，保持当前 3D 视角与渲染器。
@@ -84,7 +84,7 @@ npx -y sculta-3d eval --scene --strict --out models/alu-2014.glb --render models
 node tools/pack-model.mjs alu-2014
 ```
 
-- 模型几何审计：`node work/audit-models.mjs`，检查 8 台 GLB 的越界、旋钮/刻度盘/观测窗/铭牌/标签间距、标签遮挡与对位；改任何 `.sculta` 并重导出后必须全绿。
-- 回归：`node work/shot-3d.mjs` 输出 8 台 3D 截图到 `work/3d/<skin>.png`；`node work/check-3d.mjs`（默认即 3D、无 2D 入口、8 套桌面+移动端）、`node work/check-file.mjs`（`file://`）覆盖交互、全屏与移动端；`node work/check-favorites.mjs` 覆盖收藏/换台键/音效/3D 旋钮棘轮；`node work/check-playback.mjs` 覆盖开机延迟、3D 左右键切台与柔和播放弹动回位；`node work/check-skins.mjs`、`node work/check-input.mjs`、`node work/measure.mjs golden` 分别覆盖皮肤面板与 3D 模型跟随、3D 旋钮拖拽、3D 移动端视口适配。
+- 模型几何审计：`node work/audit-models.mjs`，检查 8 台 GLB 的越界、旋钮/刻度盘/观测窗/铭牌/标签间距、标签遮挡与对位，以及每套 `SPEAKER_MOTION` 活动组在最大播放幅度下是否越出喇叭舱、是否穿到铭牌/玫瑰窗等前置固定件前面；改任何 `.sculta`、增删部件或调 `SPEAKER_MOTION` 后必须全绿。
+- 回归：`node work/shot-3d.mjs` 输出 8 台 3D 截图到 `work/3d/<skin>.png`；`node work/check-3d.mjs`（默认即 3D、无 2D 入口、8 套桌面+移动端）、`node work/check-file.mjs`（`file://`）覆盖交互、全屏与移动端；`node work/check-favorites.mjs` 覆盖收藏/换台键/音效/3D 旋钮棘轮；`node work/check-playback.mjs` 覆盖开机延迟、3D 左右键切台、金机实际播放弹动，以及其余 7 套喇叭组件的脉冲/停播回位；`node work/check-skins.mjs`、`node work/check-input.mjs`、`node work/measure.mjs golden` 分别覆盖皮肤面板与 3D 模型跟随、3D 旋钮拖拽、3D 移动端视口适配。
 
 公开网络流由第三方提供，部分源站首字节较慢；若某路临时断流，电源开关会变为「重试」状态。

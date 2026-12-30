@@ -79,6 +79,7 @@ try {
   // ---- 2D: power-on sfx loud chain + delayed stream start ----
   await tab.call("Page.navigate", { url: `${url}?skin=golden&station=shanghai` });
   await waitFor(tab, () => Boolean(window.NightRadio) && Boolean(document.getElementById("soundButton")));
+  await waitFor(tab, () => Boolean(window.Radio3D?.getState?.().ready), 25000);
   await sleep(500);
 
   const immediate = await tab.evaluate(() => {
@@ -172,7 +173,7 @@ try {
   for (let i = 0; i < 10; i += 1) {
     samples.push(await tab.evaluate(() => {
       const s = window.Radio3D.getState();
-      return { vibe: s.vibe, speakerZ: s.speakerZ, speakerScale: s.speakerScale, bodyY: s.bodyY };
+      return { vibe: s.vibe, speakerParts: s.speakerParts, speakerZ: s.speakerZ, speakerScale: s.speakerScale, bodyY: s.bodyY };
     }));
     await sleep(80);
   }
@@ -181,7 +182,7 @@ try {
   const scaleSpread = Math.max(...samples.map((s) => s.speakerScale)) - Math.min(...samples.map((s) => s.speakerScale));
   const bodySpread = Math.max(...samples.map((s) => s.bodyY)) - Math.min(...samples.map((s) => s.bodyY));
   console.log(`     pulse: vibe=${maxVibe.toFixed(2)} speakerScale=${scaleSpread.toFixed(4)} speakerZ=${speakerSpread.toFixed(4)} bodyY=${bodySpread.toFixed(4)}`);
-  expect("3d body and speaker pulse gently while playing", maxVibe > 0.4 && scaleSpread > 0.004 && scaleSpread < 0.02 && speakerSpread > 0.0003 && speakerSpread < 0.008 && bodySpread > 0.00015 && bodySpread < 0.001, JSON.stringify({ maxVibe, speakerSpread, scaleSpread, bodySpread, samples }));
+  expect("3d body and speaker pulse gently while playing", samples.every((s) => s.speakerParts === 2) && maxVibe > 0.4 && scaleSpread > 0.008 && scaleSpread < 0.04 && speakerSpread > 0.0003 && speakerSpread < 0.015 && bodySpread > 0.0006 && bodySpread < 0.004, JSON.stringify({ maxVibe, speakerSpread, scaleSpread, bodySpread, samples }));
   await shot(tab, "playback-3d");
 
   await tab.evaluate(() => window.NightRadio.setPower(false));
@@ -199,6 +200,50 @@ try {
     };
   });
   expect("3d vibration stops and settles when powered off", settled.power === "off" && settled.vibe === 0 && Math.abs(settled.speakerZ) < 1e-6 && Math.abs(settled.speakerScale - 1) < 1e-6 && Math.abs(settled.bodyY) < 1e-6 && Math.abs(settled.bodyZ) < 1e-6 && !settled.playing, JSON.stringify(settled));
+
+  // ---- 3D: all remaining skins have a mounted visible speaker group that pulses and settles ----
+  const extraSkins = [
+    { skin: "gothic", parts: 2, push: 0 },
+    { skin: "seafoam", parts: 4, push: 0.0018 },
+    { skin: "space", parts: 4, push: 0.0018 },
+    { skin: "neon", parts: 4, push: 0.0018 },
+    { skin: "clear", parts: 6, push: 0.0018 },
+    { skin: "alu", parts: 3, push: 0 },
+    { skin: "prism", parts: 9, push: 0.0018 }
+  ];
+  for (const spec of extraSkins) {
+    await tab.call("Page.navigate", { url: `${url}?skin=${spec.skin}&station=shanghai&view=3d` });
+    const ready = await waitFor(tab, () => {
+      const s = window.Radio3D?.getState?.();
+      return Boolean(s?.ready) && s.skin === document.documentElement.dataset.skin;
+    }, 25000, 40);
+    await sleep(300);
+    const base = await tab.evaluate(() => window.Radio3D.getState());
+    expect(`${spec.skin} speaker group mounted (${spec.parts} parts)`, ready && base.speakerParts === spec.parts && Math.abs(base.speakerScale - 1) < 1e-6 && Math.abs(base.speakerZ) < 1e-6, JSON.stringify({ ready, parts: base.speakerParts, scale: base.speakerScale, z: base.speakerZ }));
+    await tab.evaluate(() => document.getElementById("console").classList.add("is-playing"));
+    const tail = [];
+    for (let i = 0; i < 12; i += 1) {
+      await sleep(80);
+      tail.push(await tab.evaluate(() => {
+        const s = window.Radio3D.getState();
+        return { vibe: s.vibe, speakerZ: s.speakerZ, speakerScale: s.speakerScale, bodyY: s.bodyY };
+      }));
+    }
+    const tailVibe = Math.max(...tail.map((s) => s.vibe));
+    const tailScale = Math.max(...tail.map((s) => s.speakerScale)) - Math.min(...tail.map((s) => s.speakerScale));
+    const tailSpeakerZ = Math.max(...tail.map((s) => s.speakerZ)) - Math.min(...tail.map((s) => s.speakerZ));
+    const tailBody = Math.max(...tail.map((s) => s.bodyY)) - Math.min(...tail.map((s) => s.bodyY));
+    const tailOk = tailVibe > 0.4 && tailScale > 0.008 && tailScale < 0.045 && tailBody > 0.0006 && tailBody < 0.004
+      && (spec.push > 0 ? tailSpeakerZ > 0.0003 && tailSpeakerZ < 0.015 : Math.abs(tailSpeakerZ) < 1e-7);
+    expect(`${spec.skin} speaker pulses while playing`, tailOk, JSON.stringify({ tailVibe, tailScale, tailSpeakerZ, tailBody, tail }));
+    await tab.evaluate(() => document.getElementById("console").classList.remove("is-playing"));
+    await sleep(1600);
+    const end = await tab.evaluate(() => {
+      const s = window.Radio3D.getState();
+      return { vibe: s.vibe, speakerZ: s.speakerZ, speakerScale: s.speakerScale, bodyY: s.bodyY, bodyZ: s.bodyZ };
+    });
+    expect(`${spec.skin} speaker settles after stop`, end.vibe === 0 && Math.abs(end.speakerZ) < 1e-6 && Math.abs(end.speakerScale - 1) < 1e-6 && Math.abs(end.bodyY) < 1e-6 && Math.abs(end.bodyZ) < 1e-6, JSON.stringify(end));
+  }
 
   console.log(failed === 0 ? "ALL PLAYBACK/VIBE/KEYBOARD CHECKS PASSED" : `${failed} CHECK(S) FAILED`);
   await tab.close();
