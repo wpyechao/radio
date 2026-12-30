@@ -4078,10 +4078,10 @@ html[data-view="3d"] .radio3d {
 
 .fav-panel-title {
   color: rgba(240, 228, 208, 0.62);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
 }
 
 .fav-current {
@@ -4096,7 +4096,7 @@ html[data-view="3d"] .radio3d {
   background: rgba(255, 240, 214, 0.06);
   color: rgba(244, 234, 216, 0.88);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.06em;
@@ -4178,7 +4178,7 @@ html[data-view="3d"] .radio3d {
   width: 27px;
   color: var(--dock-accent, #ffb45e);
   font-family: "DM Mono", "Barlow Condensed", monospace;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 1;
   letter-spacing: 0.05em;
@@ -4195,7 +4195,7 @@ html[data-view="3d"] .radio3d {
 .fav-meta strong {
   overflow: hidden;
   color: #f5ecd9;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: 0.02em;
@@ -4206,7 +4206,7 @@ html[data-view="3d"] .radio3d {
 .fav-meta small {
   color: rgba(240, 228, 208, 0.52);
   font-family: "DM Mono", "Barlow Condensed", monospace;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 1;
   letter-spacing: 0.06em;
@@ -4235,8 +4235,8 @@ html[data-view="3d"] .radio3d {
 .fav-empty {
   margin: 2px 4px 4px;
   color: rgba(240, 228, 208, 0.55);
-  font-size: 11px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.5;
   letter-spacing: 0.04em;
 }
 
