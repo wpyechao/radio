@@ -3922,3 +3922,46 @@
   .dial-mhz { font-size: 6px; letter-spacing: 0.16em; }
   .dial-topline { font-size: 5.4px; }
 }
+
+/* ============================================================
+   FAVORITES + PLAYBACK ACCENTS — per-skin tokens
+   ============================================================ */
+[data-skin="gothic"] .view-dock { --dock-accent: #d2ad66; }
+[data-skin="golden"] .view-dock { --dock-accent: #ffb45e; }
+[data-skin="seafoam"] .view-dock { --dock-accent: #e2573f; }
+[data-skin="space"] .view-dock { --dock-accent: #ff7434; }
+[data-skin="neon"] .view-dock { --dock-accent: #39f3e0; }
+[data-skin="clear"] .view-dock { --dock-accent: #9dff5a; }
+[data-skin="alu"] .view-dock { --dock-accent: #ff8a3d; }
+[data-skin="prism"] .view-dock { --dock-accent: #ff5b1f; }
+
+.page {
+  --play-accent: #e8b56f;
+  --play-x: 50%;
+  --play-y: 54%;
+}
+[data-skin="gothic"] .page { --play-accent: #d8b777; --play-y: 31%; }
+[data-skin="golden"] .page { --play-accent: #e8b56f; }
+[data-skin="seafoam"] .page { --play-accent: #d8573f; --play-y: 50%; }
+[data-skin="space"] .page { --play-accent: #ff7a3c; --play-y: 50%; }
+[data-skin="neon"] .page { --play-accent: #39f3e0; --play-y: 50%; }
+[data-skin="clear"] .page { --play-accent: #8fe65a; --play-y: 44%; }
+[data-skin="alu"] .page { --play-accent: #ff8a3d; --play-y: 50%; }
+[data-skin="prism"] .page { --play-accent: #ff6a2a; --play-y: 46%; }
+
+[data-skin="neon"] .sound-ripple::before,
+[data-skin="neon"] .sound-ripple::after {
+  width: 26%;
+}
+[data-skin="neon"] .sound-ripple::before { left: 29%; }
+[data-skin="neon"] .sound-ripple::after { left: 71%; }
+[data-skin="neon"] .radio.is-playing .sound-ripple::after { animation-delay: 0s; }
+
+[data-skin="gothic"] .station-strip { --station-ink: #e8d4a8; --fav-on: #d8b777; }
+[data-skin="golden"] .station-strip { --station-ink: #2a1b0f; --fav-on: #c58a3a; }
+[data-skin="seafoam"] .station-strip { --station-ink: #1c443b; --fav-on: #c9503a; }
+[data-skin="space"] .station-strip { --station-ink: #141b1f; --fav-on: #d8581f; }
+[data-skin="neon"] .station-strip { --station-ink: #d7e9e8; --fav-on: #ff4b95; }
+[data-skin="clear"] .station-strip { --station-ink: #121c21; --fav-on: #2f8f3e; }
+[data-skin="alu"] .station-strip { --station-ink: #171a1c; --fav-on: #e36f24; }
+[data-skin="prism"] .station-strip { --station-ink: #e6eef4; --fav-on: #ff6a2a; }

@@ -2,9 +2,9 @@
 
 ## 定位与状态
 
-- 纯静态单页，无构建、无框架；8 套年代皮肤 + 19 路网络电台 + 实时天气/月相。
+- 纯静态单页，无构建、无框架；8 套年代皮肤 + 25 路网络电台（国内音乐台 6 路）+ 收藏电台 + 实时天气/月相 + 拟物旋钮/开关音效 + 播放动效。
 - 8 套皮肤全部接入 3D 整机：`models/<name>.sculta` → Sculta 导出 GLB → `tools/pack-model.mjs` 生成内嵌 `assets/models/<name>.glb.js` → `assets/radio3d.js` 按当前 `html[data-skin]` 渲染。
-- 当前验证基线（2026-12-30）：`check-3d` 8 套桌面交互 + 移动端全绿；`check-file` 8 套 `file://` 全绿；`check-skins` / `check-input` / `measure golden` 通过。
+- 当前验证基线（2026-12-30）：`check-favorites`（收藏 / 全页方向键 / 拟物音效 / 播放动效 / 移动端顶栏）全绿；`check-3d` 8 套桌面交互 + 移动端全绿；`check-file` 8 套 `file://` 全绿；`check-skins` / `check-input` / `measure golden` 通过。
 - 页面运行时不引入构建工具；Three.js 走 `index.html` importmap 指向 npmmirror：`https://registry.npmmirror.com/three/0.169.0/files/`（`three` 与 `three/addons/`）；hls.js 1.7.5 同样走 npmmirror：`https://registry.npmmirror.com/hls.js/1.7.5/files/dist/hls.min.js`，本地不再保留 `assets/vendor/hls.min.js`。
 - 页面入口：`index.html` + `app.js` + `styles.css`（基础机身与 3D 覆盖层）+ `skins.css`（换肤面板与其余皮肤）。
 
@@ -39,6 +39,14 @@
 - 全屏/相机：`#radio3d` 是 `position: fixed; inset: 0; height: 100dvh` 覆盖层；`#radio3dFullscreen` 调原生 Fullscreen API（全屏中 `#viewDock`/`#skinDock` 不可见，靠浮层「退出全屏」或 Esc）。相机由 `orbitFit(az, pol)` 对当前模型 `FIT_POINTS` 逐点求最小安全距离（`FIT_MARGIN_X=0.93 / FIT_MARGIN_Y=0.88`），极角 `[1.05, 1.5]`、缩放 `[0.68, 1.85]`。
 - API：`app.js` 暴露 `window.NightRadio = { getState, togglePower, setPower, stepStation, tunePreview, tuneCommit }`；`radio3d.js` 暴露 `window.Radio3D = { show, hide, resetView, locate(), getState() }`。`getState()` 返回 `on/ready/loading/skin/targetSkin/model/power/powerKey/leverX/leverTravel/signalEmissive/pointerRot/view`；`locate()` 返回当前模型旋钮/开关投影坐标与 canvas rect，供验收脚本用。
 
+## 电台、收藏与音效
+
+- `RAW_STATIONS` 25 路：国内 11 路（`cnr1`、`beijing`、`shanghai`、`foshan`、`shenzhen` + 新增 `cnr-music`、`bj-music`、`sh-donggan101`、`sh-love103`、`gd-music`、`zj-music`），国际 14 路；`initialIndex` 仍为 2（上海经典音乐广播）。刻度盘 `FREQ_START=3.45`、`FREQ_END=11.85`，`FREQ_STEP=(FREQ_END-FREQ_START)/(RAW_STATIONS.length-1)`（当前 0.35）动态计算，加台只追加 `RAW_STATIONS`，勿改回固定步长；台数变化同步 README、`index.html` meta 与 `WEATHER_KEY` 版本（当前 `v3`）。
+- 收藏：右上角 `#viewDock` 内 `#favToggle` + `#favPanel`（`#favList` / `#favEmpty` / `#favCurrent`），电台名旁 `#favCurrentMini`；`localStorage` 键 `night-radio:favorites:v1` 存电台 `id` 数组（只保留已知 id、去重）。`showStation()` 调 `renderFavorites()` 刷新当前星标与列表高亮；桌面点收藏项保持面板打开快速连切，≤720px 选中/点外部/`Esc` 关闭并把焦点还给 `#favToggle`。`view-dock` z-index 60 高于 `#radio3d` 50，3D 下收藏面板仍可快速换台。
+- 键盘：`←` / `→` 是全页换台快捷键（`nudgeStation(±1)`，左减右增）；3D 打开（`html[data-view="3d"]`）、表单控件、`.skin-panel` 内不拦截，`#knob` 自身 keydown 已 `preventDefault` 不会重复触发。旋钮焦点下保留方向键、`PageUp/PageDown`、`Home/End`。
+- 拟物音效：`TactileSfx` 用独立 Web Audio 合成，不依赖外部音频文件。`trackKnob(position)` 在 `setVisualPosition()` 中按 0.019 归一化步进产生棘轮 tick（只在 `ctx` 已 running 时发声，页面加载不会创建 AudioContext）；`jumpToStation()` 触发 `detent()`；`enableSound()` / `disableSound()` 触发 `powerOn()` / `powerOff()`（3D 电源同样走 `soundButton.click()`）；`window` capture 的 `pointerdown` / `keydown` 调 `sfx.unlock()` 创建/恢复 AudioContext。
+- 播放动效：`renderAudioUI()` 仅在 `on && playing && !searching && !failed && !pausedForTune` 时给 `#console` 切 `is-playing`；CSS 驱动 `.sound-ripple::before/::after`（`soundRipple` 2.8s，第二圈延迟 1.4s）、`.grille-bulge`（`speakerBreath`）、`.signal-meter i.is-on`（`signalBounce` 错峰）、`.onair-dot.is-live`（`liveBeat`）。每皮肤 `--play-accent/--play-x/--play-y` 在 `skins.css` 末尾；neon 两个声孔分别从 29% / 71% 发出，其余按各自格栅/锥盆中心。`prefers-reduced-motion` 由全局规则压掉动画。
+
 ## 命令与验证
 
 - 重建任一模型（以 `alu-2014` 为例）：
@@ -52,6 +60,8 @@ node tools/pack-model.mjs alu-2014
 - 模型几何审计：`node work/audit-models.mjs`（`--dump` 可输出全部包围盒到 `work/audit-dump.txt`）。直接读 GLB：非凸出件超出机身 XZ 边界 ≤0.5mm；`knob↔dial`、`knob↔station_plate`、`knob↔POWER/SIGNAL`、`POWER↔SIGNAL` 均 ≥4mm；标签↔`station_plate` ≥3mm；`knob↔window` ≥1.5mm；标签不被面板遮挡且与开关/信号柱对中（LED 可在信号柱旁）。审计 `EXTERIOR` 白名单已覆盖合法外凸件：`^antenna_`、`^handle_`、`^feet($|_)`、`^foot_`、`^legs$`、`^spire_`、`^wheel_`、`^top_bar_`、`^top_vent`、`^top_bolt`、`^top_screw`；新增此类件须沿用这些前缀，否则会被误判越界。改任何 `.sculta` 后必须重跑并全绿。
 - 3D 全量回归：`node work/check-3d.mjs`（8 套桌面 1440×960 + 移动端 390×844：全屏布局、实时数据同步、电源开关、旋钮拖动、跟手旋转/无漂移/极角、原生全屏、返回 2D 再打开、3D 中实时换肤；截图写 `work/3d/desktop-*|side-*|live-*|mobile-*`）。
 - `file://` 回归：`node work/check-file.mjs`（可跟单个 skin），验证 8 套内嵌模型、字体与无网络失败，截图写 `work/3d/file-*.png`。
+- 收藏 / 快捷键 / 音效 / 动效回归：`node work/check-favorites.mjs`（25 路列表、`←/→` 换台、Web Audio 合成调用计数、开关机音效、收藏持久化/快速切换/移除/外点/`Esc`、播放态 `is-playing` 与 CSS 动画、390×844 顶栏与面板不溢出；截图写 `work/3d/fav-*.png`）。
+- 电台直播可用性：`node work/check-streams.mjs`（遍历 25 路，逐个开机等待 `is-live`，输出 `LIVE/FAIL` 与汇总）。
 - 其它回归：`node work/check-skins.mjs`、`node work/check-input.mjs`、`node work/measure.mjs golden`。
 - 本地 5173：`python -m http.server 5173 --bind 127.0.0.1 --directory .`；入口 `http://127.0.0.1:5173/index.html?skin=prism&view=3d`。
 
@@ -66,6 +76,8 @@ node tools/pack-model.mjs alu-2014
 - 相机不能退回固定距离公式；改模型凸出部件或 FOV 后确认 `FIT_POINTS` 由 GLB 顶点动态生成且覆盖旋钮/提手等最高最低点。地面阴影灯 `shadow.camera` 必须覆盖 ±1.15，否则阴影被视锥切出黑块。
 - 旋钮拖动角度以「按下点距中心 >8px 时的角度」或首个有效移动角度为参考，避免按在圆心附近时 `atan2(0,0)` 跳变；`<6px` 移动忽略。`pointerRot = -(dialPos - 0.154) * 4.712`，供指针与调台同步。
 - 音频在 2D 点电台台标或 3D 拖旋钮松手后都可能自动开机；验收脚本测 3D 开关前要先把 `#soundButton[data-state]` 弄回 `off`，否则第一次点击其实是「关机」。
+- 新增 6 路国内台后索引变化：`check-3d.mjs` 点 `.station-pin[8]`（现为上海 Love Radio 103.7）与 `check-input.mjs` 选 `stationJump.value="13"`（现为巴黎）仍只依赖「换台前后有变化」，不要改回旧台名断言。国内源选型：上海三路（`shanghai` 94.7 / `sh-donggan101` 动感101 / `sh-love103` Love Radio 103.7）统一走阿基米德 `https://rs.ajmide.com/r_10|r_11|r_2/*.m3u8`（HTTPS + CORS `*`、HLS 分段约 5s、首包 150–390ms）；`satellitepull.cnr.cn` HLS（音乐之声 `wxyyzs` / 广东 `wxgdyyzs`，224k）、`brtv-radiolive.rbc.cn`（北京音乐 97.4，96k）、`ali-m-l.cztv.com`（浙江 968，128k）均实测稳定。**不要再加 `lhttp-hw.qtfm.cn` / `qingting.fm` 的慢速 MP3 台**（首字节 0.3–15s 抖动且常超时，旧 `shanghai` 的 qtfm 源已换掉）；`ls-hw.qtfm.cn` 的 HLS 无 CORS 响应头，hls.js 播不了。
+- 收藏面板顶栏在 `≤380px` 隐藏「收藏」文字只留星标与计数，避免与左上皮肤按钮相撞；`fav-mini` 在手机端 26px 触控区、桌面端 `clamp(22px,1.65cqw,27px)`，改版式时保持星标位于电台名后且不被省略号截掉。
 - 模型数据较大（golden `.glb.js` 约 2.8MB，其余 1.0–1.6MB），保持首次点 3D 才加载；3D 内换肤只加载目标 `.glb.js`。`tools/pack-model.mjs` 默认名仍是 golden，打包其它 skin 必须显式传 `<name>`。
 - CDN 实测（杭州）：npmmirror 100–400ms、CORS 回显 Origin（含 `null`，`file://` 可加载）；jsDelivr 主域/fastly 超时；BootCDN/Staticfile 约 5s，不要换回去。
 - `file://` 下不要给本地字体加 `<link rel="preload" ... crossorigin>`：不透明 origin 会让 Chrome 报 `ERR_FAILED`；字体走 CSS `@font-face` 正常加载。

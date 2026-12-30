@@ -5,11 +5,12 @@
   const DIAL_MIN = 3;
   const DIAL_MAX = 12;
   const FREQ_START = 3.45;
-  const FREQ_STEP = 0.47;
+  const FREQ_END = 11.85;
   const LOCK_MHZ = 0.065;
   const MAGNET_MHZ = 0.11;
   const WEATHER_TTL = 15 * 60 * 1000;
-  const WEATHER_KEY = "night-radio:weather:v2";
+  const WEATHER_KEY = "night-radio:weather:v3";
+  const FAV_KEY = "night-radio:favorites:v1";
   const SKIN_KEY = "night-radio:skin";
   const SKIN_ORDER = ["gothic", "golden", "seafoam", "space", "neon", "clear", "alu", "prism"];
   const SKIN_META = {
@@ -73,8 +74,8 @@
       lat: 31.2304,
       lon: 121.4737,
       tz: "Asia/Shanghai",
-      stream: "https://lhttp-hw.qtfm.cn/live/267/64k.mp3",
-      codec: "MP3",
+      stream: "https://rs.ajmide.com/r_10/10.m3u8",
+      codec: "AAC",
       bitrate: 64,
       sky: ["#111522", "#332e43"],
       glow: "#d7aa78",
@@ -115,6 +116,114 @@
       sky: ["#081620", "#1d3340"],
       glow: "#d1b786",
       seed: 19
+    },
+    {
+      id: "cnr-music",
+      code: "YYZ",
+      city: "北京",
+      cityEn: "BEIJING",
+      region: "北京 · 中国",
+      station: "CNR-3 音乐之声",
+      genre: "国家级流行音乐",
+      lat: 39.9042,
+      lon: 116.4074,
+      tz: "Asia/Shanghai",
+      stream: "https://satellitepull.cnr.cn/live/wxyyzs/playlist.m3u8",
+      codec: "AAC",
+      bitrate: 224,
+      sky: ["#0d1521", "#2c2c3e"],
+      glow: "#d9ad7a",
+      seed: 20
+    },
+    {
+      id: "bj-music",
+      code: "BJM",
+      city: "北京",
+      cityEn: "BEIJING",
+      region: "北京 · 中国",
+      station: "北京音乐广播 FM97.4",
+      genre: "流行金曲与现场音乐",
+      lat: 39.9042,
+      lon: 116.4074,
+      tz: "Asia/Shanghai",
+      stream: "https://brtv-radiolive.rbc.cn/alive/fm974.m3u8",
+      codec: "AAC",
+      bitrate: 96,
+      sky: ["#101522", "#2f2c3d"],
+      glow: "#e0b27c",
+      seed: 21
+    },
+    {
+      id: "sh-donggan101",
+      code: "101",
+      city: "上海",
+      cityEn: "SHANGHAI",
+      region: "上海 · 中国",
+      station: "上海动感101 FM101.7",
+      genre: "流行音乐与城市热歌",
+      lat: 31.2304,
+      lon: 121.4737,
+      tz: "Asia/Shanghai",
+      stream: "https://rs.ajmide.com/r_11/11.m3u8",
+      codec: "AAC",
+      bitrate: 64,
+      sky: ["#14141d", "#37293c"],
+      glow: "#e2a878",
+      seed: 22
+    },
+    {
+      id: "sh-love103",
+      code: "LOV",
+      city: "上海",
+      cityEn: "SHANGHAI",
+      region: "上海 · 中国",
+      station: "上海 Love Radio 103.7",
+      genre: "经典情歌与都市情调",
+      lat: 31.2304,
+      lon: 121.4737,
+      tz: "Asia/Shanghai",
+      stream: "https://rs.ajmide.com/r_2/2.m3u8",
+      codec: "AAC",
+      bitrate: 64,
+      sky: ["#17131f", "#3a2a3e"],
+      glow: "#e3a07a",
+      seed: 23
+    },
+    {
+      id: "gd-music",
+      code: "GDM",
+      city: "广州",
+      cityEn: "GUANGZHOU",
+      region: "广东 · 中国",
+      station: "广东音乐之声",
+      genre: "粤语流行与华语金曲",
+      lat: 23.1291,
+      lon: 113.2644,
+      tz: "Asia/Shanghai",
+      stream: "https://satellitepull.cnr.cn/live/wxgdyyzs/playlist.m3u8",
+      codec: "AAC",
+      bitrate: 224,
+      sky: ["#0c1820", "#28333b"],
+      glow: "#dbb582",
+      seed: 24
+    },
+    {
+      id: "zj-music",
+      code: "968",
+      city: "杭州",
+      cityEn: "HANGZHOU",
+      region: "浙江 · 中国",
+      station: "浙江音乐调频 968",
+      genre: "流行音乐与华语新歌",
+      lat: 30.2741,
+      lon: 120.1551,
+      tz: "Asia/Shanghai",
+      stream: "https://ali-m-l.cztv.com/channels/lantian/fm968/128k.m3u8",
+      codec: "AAC",
+      bitrate: 128,
+      sky: ["#0b1721", "#223642"],
+      glow: "#d2b78a",
+      seed: 25
     },
     {
       id: "reykjavik",
@@ -370,6 +479,7 @@
     }
   ];
 
+  const FREQ_STEP = (FREQ_END - FREQ_START) / (RAW_STATIONS.length - 1);
   const STATIONS = RAW_STATIONS.map((station, index) => ({
     ...station,
     freq: Number((FREQ_START + index * FREQ_STEP).toFixed(2))
@@ -635,6 +745,15 @@
   const skinToggleYear = $("skinToggleYear");
   const skinToggleName = $("skinToggleName");
   const skinKeys = Array.from(document.querySelectorAll(".skin-key"));
+  const viewDock = $("viewDock");
+  const favToggle = $("favToggle");
+  const favPanel = $("favPanel");
+  const favList = $("favList");
+  const favEmpty = $("favEmpty");
+  const favCount = $("favCount");
+  const favCurrent = $("favCurrent");
+  const favCurrentLabel = $("favCurrentLabel");
+  const favCurrentMini = $("favCurrentMini");
 
   // State
   const params = new URLSearchParams(window.location.search);
@@ -661,6 +780,7 @@
     currentRain: 0,
     staticLevel: 0
   };
+  const favorites = new Set(readFavorites());
 
   const audioState = {
     on: false,
@@ -1335,6 +1455,133 @@
     }
   }
 
+  // Mechanical click / ratchet synthesis for knob and power switch
+  class TactileSfx {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.noise = null;
+      this.lastTickPos = null;
+    }
+
+    ensure() {
+      if (this.ctx) return true;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return false;
+      try {
+        this.ctx = new AudioContextClass();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.6;
+        this.master.connect(this.ctx.destination);
+        const length = Math.floor(this.ctx.sampleRate * 0.4);
+        const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let index = 0; index < length; index += 1) {
+          data[index] = Math.random() * 2 - 1;
+        }
+        this.noise = buffer;
+        return true;
+      } catch (error) {
+        this.ctx = null;
+        this.master = null;
+        this.noise = null;
+        return false;
+      }
+    }
+
+    unlock() {
+      if (!this.ensure()) return;
+      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+    }
+
+    ready() {
+      if (!this.ensure()) return false;
+      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      return true;
+    }
+
+    burst({ when = 0, duration = 0.03, gain = 0.12, frequency = 1600, q = 1.4 }) {
+      const ctx = this.ctx;
+      const source = ctx.createBufferSource();
+      source.buffer = this.noise;
+      source.loop = false;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = frequency;
+      filter.Q.value = q;
+      const amp = ctx.createGain();
+      const start = ctx.currentTime + when;
+      amp.gain.setValueAtTime(0.0001, start);
+      amp.gain.exponentialRampToValueAtTime(gain, start + 0.002);
+      amp.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      source.connect(filter);
+      filter.connect(amp);
+      amp.connect(this.master);
+      source.start(start, Math.random() * 0.3, duration + 0.02);
+    }
+
+    tone({ when = 0, duration = 0.05, gain = 0.08, from = 200, to = 90, type = "sine" }) {
+      const ctx = this.ctx;
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      const amp = ctx.createGain();
+      const start = ctx.currentTime + when;
+      osc.frequency.setValueAtTime(from, start);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), start + duration);
+      amp.gain.setValueAtTime(0.0001, start);
+      amp.gain.exponentialRampToValueAtTime(gain, start + 0.004);
+      amp.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      osc.connect(amp);
+      amp.connect(this.master);
+      osc.start(start);
+      osc.stop(start + duration + 0.02);
+    }
+
+    trackKnob(position) {
+      if (this.lastTickPos === null) {
+        this.lastTickPos = position;
+        return;
+      }
+      const delta = position - this.lastTickPos;
+      const step = 0.019;
+      if (Math.abs(delta) < step) return;
+      const direction = Math.sign(delta);
+      const steps = Math.floor(Math.abs(delta) / step);
+      this.lastTickPos += direction * steps * step;
+      if (!this.ctx || this.ctx.state !== "running") return;
+      const pitch = 1560 + Math.random() * 360 + direction * 170;
+      this.burst({ duration: 0.022, gain: 0.1, frequency: pitch, q: 2.6 });
+      this.burst({ duration: 0.03, gain: 0.045, frequency: 520, q: 1.2 });
+      this.tone({ duration: 0.026, gain: 0.03, from: pitch * 0.42, to: pitch * 0.24, type: "triangle" });
+    }
+
+    detent() {
+      if (!this.ready()) return;
+      this.burst({ duration: 0.042, gain: 0.17, frequency: 1080, q: 1.1 });
+      this.burst({ duration: 0.036, gain: 0.075, frequency: 360, q: 1.3 });
+      this.tone({ duration: 0.055, gain: 0.07, from: 205, to: 94, type: "sine" });
+      this.tone({ duration: 0.028, gain: 0.032, from: 1850, to: 880, type: "triangle" });
+    }
+
+    powerOn() {
+      if (!this.ready()) return;
+      this.burst({ duration: 0.036, gain: 0.2, frequency: 880, q: 0.9 });
+      this.burst({ duration: 0.032, gain: 0.09, frequency: 280, q: 1.1 });
+      this.tone({ duration: 0.1, gain: 0.16, from: 150, to: 60, type: "sine" });
+      this.tone({ duration: 0.035, gain: 0.055, from: 2300, to: 1150, type: "triangle" });
+      this.burst({ when: 0.06, duration: 0.045, gain: 0.085, frequency: 2500, q: 1.7 });
+      this.tone({ when: 0.065, duration: 0.24, gain: 0.032, from: 80, to: 98, type: "sine" });
+    }
+
+    powerOff() {
+      if (!this.ready()) return;
+      this.burst({ duration: 0.034, gain: 0.17, frequency: 720, q: 0.9 });
+      this.burst({ duration: 0.03, gain: 0.08, frequency: 240, q: 1.1 });
+      this.tone({ duration: 0.085, gain: 0.15, from: 128, to: 46, type: "sine" });
+      this.tone({ duration: 0.03, gain: 0.045, from: 1750, to: 680, type: "triangle" });
+    }
+  }
+
   // Canvas static overlay
   class StaticField {
     constructor(canvas) {
@@ -1423,6 +1670,7 @@
   const nightScene = new NightScene(skyCanvas, rainCanvas);
   nightScene.setMoon(state.moon);
   const noiseBed = new NoiseBed();
+  const sfx = new TactileSfx();
   const staticField = new StaticField(staticCanvas);
 
   // Weather helpers
@@ -1525,6 +1773,7 @@
     knob.setAttribute("aria-valuenow", freq.toFixed(2));
     if (ariaText) knob.setAttribute("aria-valuetext", ariaText);
     if (!dragging) knob.dataset.position = next.toFixed(4);
+    sfx.trackKnob(next);
   }
 
   function nearestStation(rawPosition) {
@@ -1585,6 +1834,73 @@
     updateDialPins(index);
     updateWorldDots(index);
     if (index >= 0) stationJump.value = String(index);
+  }
+
+  function readFavorites() {
+    try {
+      const raw = window.localStorage.getItem(FAV_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      const known = new Set(RAW_STATIONS.map((station) => station.id));
+      const unique = [];
+      parsed.forEach((id) => {
+        if (typeof id === "string" && known.has(id) && !unique.includes(id)) unique.push(id);
+      });
+      return unique;
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function persistFavorites() {
+    try {
+      window.localStorage.setItem(FAV_KEY, JSON.stringify([...favorites]));
+    } catch (error) {
+      // Storage can be disabled; keep favorites for the current session.
+    }
+  }
+
+  function toggleFavorite(id) {
+    if (!id) return;
+    if (favorites.has(id)) favorites.delete(id);
+    else favorites.add(id);
+    persistFavorites();
+    renderFavorites();
+  }
+
+  function renderFavorites() {
+    const currentId = STATIONS[state.shownIndex]?.id || "";
+    const currentSaved = favorites.has(currentId);
+    favCount.textContent = String(favorites.size);
+    favCount.hidden = favorites.size === 0;
+
+    favCurrent.setAttribute("aria-pressed", String(currentSaved));
+    favCurrentLabel.textContent = currentSaved ? "已收藏当前" : "收藏当前";
+    favCurrent.title = currentSaved ? "取消收藏当前电台" : "收藏当前电台";
+
+    favCurrentMini.setAttribute("aria-pressed", String(currentSaved));
+    favCurrentMini.setAttribute("aria-label", currentSaved ? "取消收藏当前电台" : "收藏当前电台");
+    favCurrentMini.title = currentSaved ? "取消收藏" : "收藏当前电台";
+
+    const order = [...favorites];
+    const savedStations = STATIONS
+      .map((station, index) => ({ station, index }))
+      .filter(({ station }) => favorites.has(station.id))
+      .sort((a, b) => order.indexOf(a.station.id) - order.indexOf(b.station.id));
+
+    favEmpty.hidden = savedStations.length > 0;
+    favList.hidden = savedStations.length === 0;
+    favList.innerHTML = savedStations.map(({ station, index }) => {
+      const active = index === state.shownIndex ? " is-active" : "";
+      return `<div class="fav-item${active}" role="listitem" data-id="${station.id}">
+        <button class="fav-jump" type="button" data-index="${index}" aria-label="切换到${station.city}，${station.station}">
+          <span class="fav-code">${station.code}</span>
+          <span class="fav-meta"><strong>${station.station}</strong><small>${station.city} · ${station.freq.toFixed(2)} MHz</small></span>
+        </button>
+        <button class="fav-remove" type="button" data-remove="${station.id}" aria-label="取消收藏${station.station}" title="取消收藏">×</button>
+      </div>`;
+    }).join("");
   }
 
   function clearActiveMarkers() {
@@ -1720,6 +2036,7 @@
     updateActiveMarkers(index);
     updateClock();
     applyStationWeather(index);
+    renderFavorites();
     renderAudioUI();
   }
 
@@ -1889,6 +2206,7 @@
   }
 
   function enableSound() {
+    sfx.powerOn();
     userMuted = false;
     audioState.notice = "";
     audioState.failed = false;
@@ -1903,6 +2221,7 @@
   }
 
   function disableSound({ rememberMute = true } = {}) {
+    sfx.powerOff();
     if (rememberMute) userMuted = true;
     streamToken += 1;
     clearStreamTimer();
@@ -1936,6 +2255,10 @@
     const loading = audioState.loading;
     const playing = audioState.playing;
     const pausedForTune = audioState.pausedForTune && state.dragging;
+    receiver.classList.toggle(
+      "is-playing",
+      Boolean(on && playing && !searching && !failed && !pausedForTune)
+    );
 
     soundButton.setAttribute("aria-pressed", String(on && !failed));
     soundButton.toggleAttribute("aria-busy", Boolean(on && loading));
@@ -2104,6 +2427,7 @@
     if (gesture) state.hasInteracted = true;
     commitStation(index, { gesture, auto });
     animateTuneTo(target);
+    sfx.detent();
   }
 
   // Pointer drag on the rotary knob
@@ -2236,26 +2560,41 @@
     if (drag.active) finishPointerDrag(event, false);
   });
 
+  function nudgeStation(delta) {
+    state.hasInteracted = true;
+    const nextIndex = clamp(state.activeIndex + delta, 0, STATIONS.length - 1);
+
+    const alreadyAtStation = nextIndex === state.activeIndex
+      && Math.abs(state.displayPos - stationPos(STATIONS[nextIndex])) < 0.0008;
+    if (alreadyAtStation && !audioState.failed && (audioState.on || userMuted)) return false;
+    jumpToStation(nextIndex, { gesture: true });
+    return true;
+  }
+
   knob.addEventListener("keydown", (event) => {
     const key = event.key;
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(key)) {
       return;
     }
     event.preventDefault();
-    state.hasInteracted = true;
-    let nextIndex = state.activeIndex;
-    if (key === "ArrowRight" || key === "ArrowDown") nextIndex += 1;
-    else if (key === "ArrowLeft" || key === "ArrowUp") nextIndex -= 1;
-    else if (key === "PageUp") nextIndex += 3;
-    else if (key === "PageDown") nextIndex -= 3;
-    else if (key === "Home") nextIndex = 0;
-    else if (key === "End") nextIndex = STATIONS.length - 1;
-    nextIndex = clamp(nextIndex, 0, STATIONS.length - 1);
+    let delta = 0;
+    if (key === "ArrowRight" || key === "ArrowDown") delta = 1;
+    else if (key === "ArrowLeft" || key === "ArrowUp") delta = -1;
+    else if (key === "PageUp") delta = 3;
+    else if (key === "PageDown") delta = -3;
+    else if (key === "Home") delta = -state.activeIndex;
+    else if (key === "End") delta = STATIONS.length - 1 - state.activeIndex;
+    nudgeStation(delta);
+  });
 
-    const alreadyAtStation = nextIndex === state.activeIndex
-      && Math.abs(state.displayPos - stationPos(STATIONS[nextIndex])) < 0.0008;
-    if (alreadyAtStation && !audioState.failed && (audioState.on || userMuted)) return;
-    jumpToStation(nextIndex, { gesture: true });
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (document.documentElement.dataset.view === "3d") return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target && target.closest("input, textarea, select, [contenteditable='true'], .skin-panel")) return;
+    event.preventDefault();
+    nudgeStation(event.key === "ArrowRight" ? 1 : -1);
   });
 
   function setSkinPanel(open) {
@@ -2263,6 +2602,17 @@
     skinPanel.hidden = !open;
     skinToggle.setAttribute("aria-expanded", open ? "true" : "false");
     skinDock.classList.toggle("is-open", open);
+  }
+
+  function setFavPanel(open) {
+    if (!favToggle || !favPanel) return;
+    favPanel.hidden = !open;
+    favToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    viewDock.classList.toggle("is-open", open);
+    if (open) {
+      setSkinPanel(false);
+      renderFavorites();
+    }
   }
 
   function applySkin(skin, { persist = true, flash = false } = {}) {
@@ -2310,8 +2660,43 @@
     jumpToStation(Number(stationJump.value), { gesture: true });
   });
 
+  favToggle.addEventListener("click", () => {
+    setFavPanel(favPanel.hidden);
+  });
+
+  favCurrent.addEventListener("click", () => {
+    const station = STATIONS[state.shownIndex];
+    if (station) toggleFavorite(station.id);
+  });
+
+  favCurrentMini.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const station = STATIONS[state.shownIndex];
+    if (station) toggleFavorite(station.id);
+  });
+
+  favList.addEventListener("click", (event) => {
+    const remove = event.target.closest(".fav-remove");
+    if (remove) {
+      toggleFavorite(remove.dataset.remove);
+      const nextFocus = favList.querySelector(".fav-remove") || favCurrent;
+      if (nextFocus) nextFocus.focus();
+      return;
+    }
+    const jump = event.target.closest(".fav-jump");
+    if (!jump) return;
+    state.hasInteracted = true;
+    jumpToStation(Number(jump.dataset.index), { gesture: true });
+    if (window.matchMedia("(max-width: 720px)").matches) {
+      setFavPanel(false);
+      favToggle.focus();
+    }
+  });
+
   skinToggle.addEventListener("click", () => {
     const willOpen = skinPanel.hidden;
+    if (willOpen) setFavPanel(false);
     setSkinPanel(willOpen);
     if (willOpen) {
       const active = skinKeys.find((key) => key.getAttribute("aria-checked") === "true") || skinKeys[0];
@@ -2361,10 +2746,22 @@
     setSkinPanel(false);
   });
 
+  document.addEventListener("pointerdown", (event) => {
+    if (favPanel.hidden || viewDock.contains(event.target)) return;
+    setFavPanel(false);
+  });
+
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || skinPanel.hidden) return;
-    setSkinPanel(false);
-    skinToggle.focus();
+    if (event.key !== "Escape") return;
+    if (!favPanel.hidden) {
+      setFavPanel(false);
+      favToggle.focus();
+      return;
+    }
+    if (!skinPanel.hidden) {
+      setSkinPanel(false);
+      skinToggle.focus();
+    }
   });
 
   soundButton.addEventListener("click", () => {
@@ -2533,7 +2930,8 @@
         dialPos: state.displayPos,
         rawPos: state.rawPos,
         searching: state.searching,
-        dragging: state.dragging
+        dragging: state.dragging,
+        favorites: [...favorites]
       };
     },
     togglePower() {
@@ -2553,10 +2951,15 @@
   });
 
   // Initialize
+  ["pointerdown", "keydown"].forEach((type) => {
+    window.addEventListener(type, () => sfx.unlock(), { capture: true, passive: true });
+  });
+
   applySkin(document.documentElement.dataset.skin || "golden", { persist: false });
   buildKnobTicks();
   buildDial();
   syncMapAccessibility();
+  renderFavorites();
 
   const initialStation = STATIONS[initialIndex];
   showStation(initialIndex);
