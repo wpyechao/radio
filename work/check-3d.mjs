@@ -276,6 +276,45 @@ async function checkSkin(tab, url, item, nextItem) {
   await mouse(tab, "mouseReleased", cx - 255, cy);
   await shot(tab, `side-${skin}`);
   const side = await tab.evaluate(() => window.Radio3D.getState());
+
+  // 侧面：机身遮挡旋钮/开关，投影位置不可 hover 也不可触发操作
+  const sideLocate = await tab.evaluate(() => window.Radio3D.locate());
+  const sidePoints = [sideLocate?.knob, sideLocate?.power].filter(
+    (p) => p && p.x > 0 && p.x < 1440 && p.y > 0 && p.y < 960
+  );
+  const sideBefore = await tab.evaluate(() => ({
+    stationIndex: window.NightRadio.getState().stationIndex,
+    pointerRot: window.Radio3D.getState().pointerRot,
+    power: document.getElementById("soundButton").dataset.state,
+    leverX: window.Radio3D.getState().leverX,
+    dragging: window.NightRadio.getState().dragging
+  }));
+  const sideHovers = [];
+  for (const point of sidePoints) {
+    await mouse(tab, "mouseMoved", point.x, point.y);
+    await sleep(160);
+    sideHovers.push(await tab.evaluate(() => document.getElementById("radio3d").dataset.hover || null));
+    await clickAt(tab, point.x, point.y);
+    await sleep(260);
+  }
+  const sideAfter = await tab.evaluate(() => ({
+    stationIndex: window.NightRadio.getState().stationIndex,
+    pointerRot: window.Radio3D.getState().pointerRot,
+    power: document.getElementById("soundButton").dataset.state,
+    leverX: window.Radio3D.getState().leverX,
+    dragging: window.NightRadio.getState().dragging
+  }));
+  expect(
+    `${tag}side view blocks occluded knob/power`,
+    sidePoints.length === 2 && sideHovers.every((hover) => hover === null)
+      && sideAfter.stationIndex === sideBefore.stationIndex
+      && sideAfter.power === sideBefore.power
+      && sideAfter.leverX === sideBefore.leverX
+      && sideAfter.dragging === false
+      && Math.abs(sideAfter.pointerRot - sideBefore.pointerRot) < 1e-6,
+    JSON.stringify({ side: side.view, sidePoints, sideHovers, sideBefore, sideAfter })
+  );
+
   await mouse(tab, "mousePressed", cx, cy);
   await mouse(tab, "mouseMoved", cx, cy + 260, { buttons: 1 });
   await sleep(210);

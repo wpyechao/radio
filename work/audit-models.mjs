@@ -15,15 +15,27 @@ const SPEAKER_MOTION = Function(`"use strict"; return (${motionMatch[1]});`)();
 const SPEAKER_GUARDS = {
   gothic: {
     bounds: "speaker_frame",
-    blockers: ["brand_back", "brand_plate", "rose_glass", "rose_spokes", "rose_rings", "rose_gems", "rose_hub", "rose_hub_gem"]
+    blockers: ["brand_back", "brand_plate"]
   },
   golden: { bounds: "speaker_frame", blockers: ["brand_plate", "brand_rivets"] },
   seafoam: { bounds: "speaker_frame", blockers: ["brand_plate"] },
   space: { bounds: "speaker_frame", blockers: ["brand_plate"] },
-  neon: { bounds: "left_panel", blockers: ["brand_plate", "brand_rim"] },
+  neon: { bounds: "left_panel_edge", blockers: ["brand_plate", "brand_rim"] },
   clear: { bounds: "speaker_frame", blockers: ["brand_plate"] },
   alu: { bounds: "speaker_frame", blockers: ["brand_plate"] },
   prism: { bounds: "speaker_frame", blockers: ["brand_plate"] }
+};
+
+// 喇叭中心/前脸必须随活动组一起动的圆形及同心部件
+const SPEAKER_CIRCLE_PARTS = {
+  gothic: ["rose_glass", "rose_spokes", "rose_rings", "rose_gems", "rose_hub", "rose_hub_gem"],
+  golden: ["speaker_rings", "speaker_dust"],
+  seafoam: ["grille_center", "grille_hub", "hub_rings", "hub_dot"],
+  space: ["speaker_ring", "speaker_dust_ring", "speaker_dust", "speaker_bar"],
+  neon: ["speaker_outer_rings", "speaker_recess", "speaker_inner", "speaker_neon_left", "speaker_neon_right", "speaker_orb"],
+  clear: ["speaker_cone_outer", "speaker_ring", "speaker_mid", "speaker_mid_ring", "speaker_inner", "speaker_dust"],
+  alu: [],
+  prism: ["speaker_cone", "speaker_orange_ring", "speaker_cream_ring", "speaker_brass_ring", "speaker_gold_disc", "speaker_coil_ring", "speaker_coil", "speaker_coil_rings", "speaker_dust"]
 };
 
 function parseGlb(file) {
@@ -251,6 +263,10 @@ function auditRules(model) {
       const b = parts.get(partName);
       if (!b) failures.push(`speaker-motion: missing part ${partName}`);
       else active.push([partName, b]);
+    }
+    for (const partName of SPEAKER_CIRCLE_PARTS[skin] || []) {
+      if (!parts.has(partName)) failures.push(`speaker-motion: missing round part ${partName}`);
+      else if (!motion.parts.includes(partName)) failures.push(`speaker-motion: round part ${partName} must move with speaker`);
     }
     const bounds = parts.get(guard.bounds);
     if (!bounds) failures.push(`speaker-motion: missing bounds ${guard.bounds}`);

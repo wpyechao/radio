@@ -181,8 +181,10 @@ try {
   const speakerSpread = Math.max(...samples.map((s) => s.speakerZ)) - Math.min(...samples.map((s) => s.speakerZ));
   const scaleSpread = Math.max(...samples.map((s) => s.speakerScale)) - Math.min(...samples.map((s) => s.speakerScale));
   const bodySpread = Math.max(...samples.map((s) => s.bodyY)) - Math.min(...samples.map((s) => s.bodyY));
+  const speakerForward = Math.max(...samples.map((s) => s.speakerZ));
+  const speakerBack = Math.min(...samples.map((s) => s.speakerZ));
   console.log(`     pulse: vibe=${maxVibe.toFixed(2)} speakerScale=${scaleSpread.toFixed(4)} speakerZ=${speakerSpread.toFixed(4)} bodyY=${bodySpread.toFixed(4)}`);
-  expect("3d body and speaker pulse gently while playing", samples.every((s) => s.speakerParts === 2) && maxVibe > 0.4 && scaleSpread > 0.008 && scaleSpread < 0.04 && speakerSpread > 0.0003 && speakerSpread < 0.015 && bodySpread > 0.0006 && bodySpread < 0.004, JSON.stringify({ maxVibe, speakerSpread, scaleSpread, bodySpread, samples }));
+  expect("3d body and speaker pulse gently while playing", samples.every((s) => s.speakerParts === 2) && maxVibe > 0.4 && scaleSpread > 0.008 && scaleSpread < 0.04 && speakerSpread > 0.0003 && speakerSpread < 0.015 && speakerForward > 0.0008 && speakerBack > -1e-7 && bodySpread > 0.0006 && bodySpread < 0.004, JSON.stringify({ maxVibe, speakerSpread, speakerForward, speakerBack, scaleSpread, bodySpread, samples }));
   await shot(tab, "playback-3d");
 
   await tab.evaluate(() => window.NightRadio.setPower(false));
@@ -203,10 +205,10 @@ try {
 
   // ---- 3D: all remaining skins have a mounted visible speaker group that pulses and settles ----
   const extraSkins = [
-    { skin: "gothic", parts: 2, push: 0 },
+    { skin: "gothic", parts: 8, push: 0 },
     { skin: "seafoam", parts: 4, push: 0.0018 },
     { skin: "space", parts: 4, push: 0.0018 },
-    { skin: "neon", parts: 4, push: 0.0018 },
+    { skin: "neon", parts: 6, push: 0.0018 },
     { skin: "clear", parts: 6, push: 0.0018 },
     { skin: "alu", parts: 3, push: 0 },
     { skin: "prism", parts: 9, push: 0.0018 }
@@ -232,10 +234,14 @@ try {
     const tailVibe = Math.max(...tail.map((s) => s.vibe));
     const tailScale = Math.max(...tail.map((s) => s.speakerScale)) - Math.min(...tail.map((s) => s.speakerScale));
     const tailSpeakerZ = Math.max(...tail.map((s) => s.speakerZ)) - Math.min(...tail.map((s) => s.speakerZ));
+    const tailForward = Math.max(...tail.map((s) => s.speakerZ));
+    const tailBack = Math.min(...tail.map((s) => s.speakerZ));
     const tailBody = Math.max(...tail.map((s) => s.bodyY)) - Math.min(...tail.map((s) => s.bodyY));
     const tailOk = tailVibe > 0.4 && tailScale > 0.008 && tailScale < 0.045 && tailBody > 0.0006 && tailBody < 0.004
-      && (spec.push > 0 ? tailSpeakerZ > 0.0003 && tailSpeakerZ < 0.015 : Math.abs(tailSpeakerZ) < 1e-7);
-    expect(`${spec.skin} speaker pulses while playing`, tailOk, JSON.stringify({ tailVibe, tailScale, tailSpeakerZ, tailBody, tail }));
+      && (spec.push > 0
+        ? tailSpeakerZ > 0.0003 && tailSpeakerZ < 0.015 && tailForward > 0.0008 && tailBack > -1e-7
+        : Math.abs(tailSpeakerZ) < 1e-7 && Math.abs(tailForward) < 1e-7 && Math.abs(tailBack) < 1e-7);
+    expect(`${spec.skin} speaker pulses while playing`, tailOk, JSON.stringify({ tailVibe, tailScale, tailSpeakerZ, tailForward, tailBack, tailBody, tail }));
     await tab.evaluate(() => document.getElementById("console").classList.remove("is-playing"));
     await sleep(1600);
     const end = await tab.evaluate(() => {

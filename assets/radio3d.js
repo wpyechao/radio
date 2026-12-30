@@ -20,11 +20,11 @@ const SKIN_FALLBACK = "golden";
 // 播放时参与“喇叭呼吸”的可见前脸组件；scale 为最大 XY 缩放增量，push 为最大 +Z 前移（米）
 // gothic / alu 前方紧贴铭牌与玫瑰窗，只做 XY 呼吸不前推，避免穿帮
 const SPEAKER_MOTION = {
-  gothic: { parts: ["speaker_cloth", "grille_bars"], scale: 0.018, push: 0 },
+  gothic: { parts: ["speaker_cloth", "grille_bars", "rose_glass", "rose_spokes", "rose_rings", "rose_gems", "rose_hub", "rose_hub_gem"], scale: 0.018, push: 0 },
   golden: { parts: ["speaker_rings", "speaker_dust"], scale: 0.020, push: 0.0018 },
   seafoam: { parts: ["grille_center", "grille_hub", "hub_rings", "hub_dot"], scale: 0.020, push: 0.0018 },
   space: { parts: ["speaker_ring", "speaker_bar", "speaker_dust", "speaker_dust_ring"], scale: 0.020, push: 0.0018 },
-  neon: { parts: ["speaker_inner", "speaker_neon_left", "speaker_neon_right", "speaker_orb"], scale: 0.022, push: 0.0018 },
+  neon: { parts: ["speaker_outer_rings", "speaker_recess", "speaker_inner", "speaker_neon_left", "speaker_neon_right", "speaker_orb"], scale: 0.020, push: 0.0018 },
   clear: { parts: ["speaker_cone_outer", "speaker_ring", "speaker_mid", "speaker_mid_ring", "speaker_inner", "speaker_dust"], scale: 0.020, push: 0.0018 },
   alu: { parts: ["speaker_cloth", "weave_cross", "weave_ribs"], scale: 0.016, push: 0 },
   prism: { parts: ["speaker_cone", "speaker_orange_ring", "speaker_cream_ring", "speaker_brass_ring", "speaker_gold_disc", "speaker_coil_ring", "speaker_coil", "speaker_coil_rings", "speaker_dust"], scale: 0.020, push: 0.0018 }
@@ -1534,7 +1534,6 @@ function boot() {
     pointerTarget: 0,
     vibe: 0,
     vibeTime: 0,
-    speakerPush: 0,
     powerKey: "",
     skin: SKIN_FALLBACK,
     loadedSkin: null,
@@ -1576,6 +1575,7 @@ function boot() {
     signalMat: null,
     knobTargets: [],
     switchTargets: [],
+    pickMeshes: [],
     knobWorld: null,
     knobHit: null,
     switchWorld: null,
@@ -1766,6 +1766,7 @@ function boot() {
     refs.signalMat = null;
     refs.knobTargets = [];
     refs.switchTargets = [];
+    refs.pickMeshes = [];
     refs.knobWorld = null;
     refs.knobHit = null;
     refs.switchWorld = null;
@@ -1776,7 +1777,6 @@ function boot() {
     state.powerKey = "";
     state.vibe = 0;
     state.vibeTime = 0;
-    state.speakerPush = 0;
     resetLive();
   }
 
@@ -2016,6 +2016,7 @@ function boot() {
 
     refs.knobTargets = meshes.filter((mesh) => mesh.name.startsWith("knob_"));
     refs.switchTargets = Array.from(SWITCH_NAMES).map((name) => byName.get(name)).filter(Boolean);
+    refs.pickMeshes = meshes.slice();
     const motion = SPEAKER_MOTION[cfg.skin];
     if (motion) {
       const parts = [...new Set(motion.parts.map((name) => byName.get(name)).filter(Boolean))];
@@ -2298,19 +2299,17 @@ function boot() {
       model.position.set(body.x, body.y + pulse * 0.0014 * amp, body.z + pulse * 0.0004 * amp);
       model.rotation.set(body.rx, body.ry, body.rz);
     }
-    state.speakerPush = 0;
     const motion = refs.speakerMotion;
     if (motion && refs.speakerParts.length) {
       const scale = 1 + pulse * motion.scale * amp * breathe;
       const push = pulse * motion.push * amp;
-      state.speakerPush = push;
       for (const part of refs.speakerParts) {
         const { mesh, basePos, baseScale, pivot, pushAxis } = part;
         mesh.scale.set(baseScale.x * scale, baseScale.y * scale, baseScale.z);
         mesh.position.set(
-          basePos.x + pivot.x * (1 - scale) + pushAxis.x * push,
-          basePos.y + pivot.y * (1 - scale) + pushAxis.y * push,
-          basePos.z + pivot.z * (1 - scale) + pushAxis.z * push
+          basePos.x + (pivot.x - basePos.x) * (1 - scale) + pushAxis.x * push,
+          basePos.y + (pivot.y - basePos.y) * (1 - scale) + pushAxis.y * push,
+          basePos.z + pushAxis.z * push
         );
       }
     }
@@ -2379,9 +2378,10 @@ function boot() {
     if (!rect.width || !rect.height) return null;
     pointerNdc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    model?.updateMatrixWorld(true);
     camera.updateMatrixWorld();
     raycaster.setFromCamera(pointerNdc, camera);
-    const hits = raycaster.intersectObjects(refs.switchTargets.concat(refs.knobTargets), false);
+    const hits = raycaster.intersectObjects(refs.pickMeshes, false);
     if (!hits.length) return null;
     const name = hits[0].object.name;
     if (SWITCH_NAMES.has(name)) return { kind: "power", name };
@@ -2679,6 +2679,9 @@ function boot() {
     },
     getState() {
       const speaker = refs.speakerParts[0];
+      const speakerZ = speaker
+        ? speaker.pushAxis.dot(speaker.mesh.position.clone().sub(speaker.basePos))
+        : 0;
       return {
         on: state.on,
         ready: state.ready,
@@ -2694,7 +2697,7 @@ function boot() {
         pointerRot: state.pointerRot,
         vibe: state.vibe,
         speakerParts: refs.speakerParts.length,
-        speakerZ: state.speakerPush,
+        speakerZ,
         speakerScale: speaker ? speaker.mesh.scale.x / speaker.baseScale.x : 1,
         bodyY: model?.position.y ?? 0,
         bodyZ: model?.position.z ?? 0,
