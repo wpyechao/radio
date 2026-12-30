@@ -177,15 +177,15 @@ power_text = text3d("POWER", height=0.0048, depth=0.0008) | rot(90, 0, 0) | move
   | mat("ink_neon", color=ink_cyan, metallic=0.1, roughness=0.55)
   | group("neon/controls")
 
-signal_text = text3d("SIGNAL", height=0.0048, depth=0.0008) | rot(90, 0, 0) | move(0.334, -0.0902, 0.097)
+signal_text = text3d("SIGNAL", height=0.0048, depth=0.0008) | rot(90, 0, 0) | move(0.327, -0.0902, 0.097)
   | mat("ink_neon", color=ink_cyan, metallic=0.1, roughness=0.55)
   | group("neon/controls")
 
-_b1 = box(0.0028, 0.004, 0.007) | move(0.322, -0.092, 0.0645)
-_b2 = box(0.0028, 0.004, 0.011) | move(0.328, -0.092, 0.0665)
-_b3 = box(0.0028, 0.004, 0.016) | move(0.334, -0.092, 0.069)
-_b4 = box(0.0028, 0.004, 0.011) | move(0.340, -0.092, 0.0665)
-_b5 = box(0.0028, 0.004, 0.007) | move(0.346, -0.092, 0.0645)
+_b1 = box(0.0028, 0.004, 0.007) | move(0.315, -0.092, 0.0685)
+_b2 = box(0.0028, 0.004, 0.011) | move(0.321, -0.092, 0.0705)
+_b3 = box(0.0028, 0.004, 0.016) | move(0.327, -0.092, 0.073)
+_b4 = box(0.0028, 0.004, 0.011) | move(0.333, -0.092, 0.0705)
+_b5 = box(0.0028, 0.004, 0.007) | move(0.339, -0.092, 0.0685)
 signal_bars = [_b1, _b2, _b3, _b4, _b5]
   | mat("signal_bars", color=lime, metallic=0.25, roughness=0.32, emissive=(0.75, 0.82, 0.16), emissive_strength=0.45)
   | group("neon/controls")

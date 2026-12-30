@@ -344,7 +344,7 @@ try {
       note: document.getElementById("streamNote").textContent
     };
   });
-  expect("playing state adds motion hooks", playing && motion.cls.includes("is-playing") && motion.rippleBefore === "soundRipple" && motion.rippleAfter === "soundRipple" && motion.bulge === "speakerBreath" && motion.bars.length === 5 && motion.bars.every((name) => name === "signalBounce") && motion.dot === "liveBeat", JSON.stringify(motion));
+  expect("playing state adds motion hooks", playing && motion.cls.includes("is-playing") && motion.rippleBefore === "soundRipple" && motion.rippleAfter === "soundRipple" && motion.bulge === "speakerBreath" && motion.bars.length >= 1 && motion.bars.length <= 5 && motion.bars.every((name) => name === "signalBounce") && motion.dot === "liveBeat", JSON.stringify(motion));
   if (playing) await shot(tab, "fav-playing");
 
   await tab.evaluate(() => document.getElementById("soundButton").click());

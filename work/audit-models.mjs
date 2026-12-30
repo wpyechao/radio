@@ -41,7 +41,32 @@ const SPEAKER_CIRCLE_PARTS = {
 function parseGlb(file) {
   const buffer = fs.readFileSync(file);
   const jsonLength = buffer.readUInt32LE(12);
-  return JSON.parse(buffer.subarray(20, 20 + jsonLength).toString("utf8"));
+  const json = JSON.parse(buffer.subarray(20, 20 + jsonLength).toString("utf8"));
+  return { json, buffer, binStart: 20 + jsonLength + 8 };
+}
+
+// 信号柱的安装面，以及必须避开的开关/螺丝/铆钉类前景件
+const SIGNAL_MOUNTS = {
+  gothic: "panel_dark",
+  golden: "fascia_cream",
+  seafoam: "front_panel",
+  space: "front_panel",
+  neon: "right_panel",
+  clear: "front_panel",
+  alu: "cabinet",
+  prism: "front_pcb"
+};
+const SIGNAL_MOUNT_NAMES = new Set(Object.values(SIGNAL_MOUNTS));
+const SIGNAL_COLLIDER = /(screw|rivet|stud|^switch_|^power_led|^led_bezel)/;
+
+function pointInTri2D(px, pz, t) {
+  const side = (ax, az, bx, bz, cx, cz) => (ax - cx) * (bz - cz) - (bx - cx) * (az - cz);
+  const d1 = side(px, pz, t[2], t[3], t[0], t[1]);
+  const d2 = side(px, pz, t[4], t[5], t[2], t[3]);
+  const d3 = side(px, pz, t[0], t[1], t[4], t[5]);
+  const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+  const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(hasNeg && hasPos);
 }
 
 const identity = () => [
@@ -99,9 +124,12 @@ function transformPoint(m, x, y, z) {
 }
 
 function auditModel(file) {
-  const gltf = parseGlb(file);
+  const parsed = parseGlb(file);
+  const gltf = parsed.json;
   const scene = gltf.scenes[gltf.scene ?? 0];
   const parts = new Map();
+  const triSets = new Map();
+  const solidTris = new Map();
   const visit = (nodeIndex, parent) => {
     const node = gltf.nodes[nodeIndex];
     const world = multiply(parent, localMatrix(node));
@@ -128,11 +156,56 @@ function auditModel(file) {
         z0: min[1], z1: max[1]
       };
       parts.set(node.name, bbox);
+      const wantMount = SIGNAL_MOUNT_NAMES.has(node.name);
+      const wantSolid = SIGNAL_COLLIDER.test(node.name);
+      if ((wantMount || wantSolid) && !triSets.has(node.name) && !solidTris.has(node.name)) {
+        const tris = [];
+        const solids = [];
+        for (const primitive of mesh.primitives) {
+          const posAcc = gltf.accessors[primitive.attributes.POSITION];
+          const posView = gltf.bufferViews[posAcc.bufferView];
+          const posOff = parsed.binStart + (posView.byteOffset || 0) + (posAcc.byteOffset || 0);
+          const stride = posView.byteStride || 12;
+          const points = [];
+          for (let i = 0; i < posAcc.count; i += 1) {
+            const o = posOff + i * stride;
+            const p = transformPoint(world, parsed.buffer.readFloatLE(o), parsed.buffer.readFloatLE(o + 4), parsed.buffer.readFloatLE(o + 8));
+            points.push(p);
+          }
+          let indices = null;
+          if (primitive.indices !== undefined) {
+            const idxAcc = gltf.accessors[primitive.indices];
+            const idxView = gltf.bufferViews[idxAcc.bufferView];
+            const idxOff = parsed.binStart + (idxView.byteOffset || 0) + (idxAcc.byteOffset || 0);
+            indices = [];
+            for (let i = 0; i < idxAcc.count; i += 1) {
+              if (idxAcc.componentType === 5123) indices.push(parsed.buffer.readUInt16LE(idxOff + i * 2));
+              else if (idxAcc.componentType === 5125) indices.push(parsed.buffer.readUInt32LE(idxOff + i * 4));
+              else indices.push(parsed.buffer.readUInt8(idxOff + i));
+            }
+          }
+          const count = indices ? indices.length : points.length;
+          for (let t = 0; t + 2 < count; t += 3) {
+            const a = points[indices ? indices[t] : t];
+            const b = points[indices ? indices[t + 1] : t + 1];
+            const c = points[indices ? indices[t + 2] : t + 2];
+            if (!a || !b || !c) continue;
+            if (wantMount) {
+              const area2 = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+              if (Math.abs(area2) < 1e-12) continue;
+              tris.push([a[0], a[1], b[0], b[1], c[0], c[1]]);
+            }
+            if (wantSolid) solids.push([a[0], -a[2], a[1], b[0], -b[2], b[1], c[0], -c[2], c[1]]);
+          }
+        }
+        if (wantMount) triSets.set(node.name, tris);
+        if (wantSolid) solidTris.set(node.name, solids);
+      }
     }
     for (const child of node.children || []) visit(child, world);
   };
   visit(scene.nodes[0], identity());
-  return { name: path.basename(file, ".glb"), parts };
+  return { name: path.basename(file, ".glb"), parts, triSets, solidTris };
 }
 
 const r3 = (v) => (Math.round(v * 10000) / 10000).toFixed(4);
@@ -251,8 +324,60 @@ function auditRules(model) {
   pairNote("station-window", modules.station, modules.window);
   pairNote("dial-window", modules.dial, modules.window);
 
-  // 6) 播放弹动：8 套皮肤的活动喇叭组在最大幅度下不得越出喇叭舱，也不得穿到前置固定件前面
   const skin = model.name.replace(/-\d+$/, "");
+  // 6) 信号柱：必须完整落在安装面上，且避开开关/螺丝/铆钉等前景件
+  if (modules.signalBars) {
+    const mountName = SIGNAL_MOUNTS[skin];
+    const mountBox = get(mountName);
+    const mountTris = model.triSets.get(mountName);
+    if (!mountName || !mountBox || !mountTris?.length) {
+      failures.push(`signal-bars: missing mount ${mountName || "?"} for ${skin}`);
+    } else {
+      const eps = 0.0005;
+      const corners = [
+        [modules.signalBars.x0 + eps, modules.signalBars.z0 + eps],
+        [modules.signalBars.x1 - eps, modules.signalBars.z0 + eps],
+        [modules.signalBars.x0 + eps, modules.signalBars.z1 - eps],
+        [modules.signalBars.x1 - eps, modules.signalBars.z1 - eps]
+      ];
+      let outside = 0;
+      for (const [cx, cz] of corners) {
+        if (cx < mountBox.x0 || cx > mountBox.x1 || cz < mountBox.z0 || cz > mountBox.z1) outside += 1;
+        else if (!mountTris.some((t) => pointInTri2D(cx, cz, t))) outside += 1;
+      }
+      const proud = mountBox.y0 - modules.signalBars.y0;
+      notes.push(`signal on ${mountName} overhang=${outside} proud=${(proud * 1000).toFixed(1)}mm`);
+      if (outside > 0) failures.push(`signal-bars: ${outside} corner(s) overhang ${mountName} (out of bounds/clipping)`);
+      if (proud < 0.0008) failures.push(`signal-bars: sunk into ${mountName} (only ${(proud * 1000).toFixed(1)}mm proud)`);
+    }
+    // 逐个三角面算距：同类螺丝/铆钉常合并成一个网格，按整体包围盒会误报
+    let hitName = "";
+    let hitGap = Infinity;
+    let hitRule = 0;
+    for (const [name, tris] of model.solidTris) {
+      const min = /^switch_/.test(name) ? 0.002 : 0.0015;
+      for (const t of tris) {
+        if (Math.min(t[1], t[4], t[7]) >= modules.signalBars.y1) continue;
+        const triBox = {
+          x0: Math.min(t[0], t[3], t[6]),
+          x1: Math.max(t[0], t[3], t[6]),
+          z0: Math.min(t[2], t[5], t[8]),
+          z1: Math.max(t[2], t[5], t[8])
+        };
+        const gap = xzGap(modules.signalBars, triBox);
+        if (gap < hitGap) {
+          hitGap = gap;
+          hitName = name;
+          hitRule = min;
+        }
+      }
+    }
+    if (hitGap < hitRule) {
+      failures.push(`signal-bars: collides with ${hitName} (gap ${(hitGap * 1000).toFixed(1)}mm < ${(hitRule * 1000).toFixed(1)}mm)`);
+    }
+  }
+
+  // 7) 播放弹动：8 套皮肤的活动喇叭组在最大幅度下不得越出喇叭舱，也不得穿到前置固定件前面
   const motion = SPEAKER_MOTION[skin];
   const guard = SPEAKER_GUARDS[skin];
   if (!motion || !guard) {

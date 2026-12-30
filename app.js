@@ -23,6 +23,11 @@
     alu: { year: "2014", name: "铝白", struct: "space" },
     prism: { year: "2024", name: "透明", struct: "cathedral" }
   };
+  const SKIN_SFX = {
+    gothic: "tube", golden: "tube", seafoam: "tube", space: "tube",
+    neon: "crt", clear: "crt", alu: "led", prism: "led"
+  };
+  const NON_TAP_HOSTS = new Set(["stream.utvarpsaga.is", "stream0.wfmu.org"]);
   const SYNODIC_MONTH = 29.530588853;
   const NEW_MOON_REF = Date.UTC(2000, 0, 6, 18, 14, 0);
 
@@ -516,6 +521,37 @@
     99: { label: "强雷雨", category: "storm" }
   };
 
+  const WEATHER_PRESETS = [
+    { key: "live", label: "实时" },
+    { key: "clear", label: "晴", code: 0, temp: 18, cloud: 8 },
+    { key: "partly", label: "多云", code: 2, temp: 15, cloud: 55 },
+    { key: "overcast", label: "阴", code: 3, temp: 12, cloud: 94 },
+    { key: "fog", label: "雾", code: 45, temp: 9, cloud: 82 },
+    { key: "drizzle", label: "雨", code: 61, temp: 11, rain: 0.4, precip: 0.4, cloud: 88 },
+    { key: "storm", label: "雷雨", code: 95, temp: 22, rain: 4.2, precip: 4.2, cloud: 100 },
+    { key: "snow", label: "小雪", code: 71, temp: -2, cloud: 88 }
+  ];
+
+  const DAY_PRESETS = [
+    { key: "auto", label: "自动", aria: "跟随当地昼夜" },
+    { key: "day", label: "白天", aria: "强制白天", value: 1 },
+    { key: "night", label: "夜晚", aria: "强制夜晚", value: 0 }
+  ];
+
+  // Scene mood shared by the full-screen stage and the 3D radio display
+  const MOOD_BY_KIND = {
+    clear: { cloud: 0.08, rain: 0, snow: 0, fog: 0, storm: 0 },
+    partly: { cloud: 0.5, rain: 0, snow: 0, fog: 0, storm: 0 },
+    overcast: { cloud: 0.92, rain: 0, snow: 0, fog: 0.08, storm: 0 },
+    fog: { cloud: 0.86, rain: 0, snow: 0, fog: 0.92, storm: 0 },
+    drizzle: { cloud: 0.8, rain: 0.3, snow: 0, fog: 0.04, storm: 0 },
+    rain: { cloud: 0.94, rain: 0.6, snow: 0, fog: 0.08, storm: 0 },
+    downpour: { cloud: 1, rain: 0.92, snow: 0, fog: 0.15, storm: 0 },
+    storm: { cloud: 1, rain: 0.95, snow: 0, fog: 0.1, storm: 1 },
+    snow: { cloud: 0.9, rain: 0, snow: 0.62, fog: 0.12, storm: 0 }
+  };
+  const PROGRAM_GAIN = 0.68;
+
   const $ = (id) => document.getElementById(id);
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const pad2 = (value) => String(value).padStart(2, "0");
@@ -739,6 +775,14 @@
   const worldMarkers = $("worldMarkers");
   const stationJump = $("stationJump");
   const audio = $("radioAudio");
+  const tapAudio = document.createElement("audio");
+  tapAudio.preload = "none";
+  tapAudio.playsInline = true;
+  tapAudio.setAttribute("playsinline", "");
+  tapAudio.setAttribute("aria-hidden", "true");
+  tapAudio.crossOrigin = "anonymous";
+  tapAudio.hidden = true;
+  document.body.appendChild(tapAudio);
   const skinDock = $("skinDock");
   const skinToggle = $("skinToggle");
   const skinPanel = $("skinPanel");
@@ -754,13 +798,13 @@
   const favCurrent = $("favCurrent");
   const favCurrentLabel = $("favCurrentLabel");
   const favCurrentMini = $("favCurrentMini");
+  const weatherLab = $("weatherLab");
 
   // State
   const params = new URLSearchParams(window.location.search);
   const requestedStation = params.get("station");
   const requestedIndex = STATIONS.findIndex((station) => station.id === requestedStation);
   const initialIndex = requestedIndex >= 0 ? requestedIndex : 2;
-
   const state = {
     activeIndex: initialIndex,
     shownIndex: initialIndex,
@@ -774,6 +818,9 @@
     weatherApplied: false,
     weatherError: false,
     weather: new Array(STATIONS.length).fill(null),
+    weatherOverride: null,
+    dayOverride: null,
+    scene: null,
     moon: getMoonInfo(new Date()),
     skin: document.documentElement.dataset.skin || "golden",
     currentPeriod: "夜晚",
@@ -802,6 +849,29 @@
   let reModelTimer = 0;
   let hlsInstance = null;
   let hlsRecovered = 0;
+  let lastPowerOffAt = 0;
+
+  // Audio routing: tapped streams run through Web Audio for live level metering.
+  const audioTap = {
+    ctx: null,
+    source: null,
+    gain: null,
+    analyser: null,
+    data: null,
+    ready: false,
+    failed: false
+  };
+  let activeEl = audio;
+  let activeTapped = false;
+  let streamGainCurrent = 0;
+  let streamGainTarget = 0;
+  let signalLevel = 0;
+  let signalRaf = 0;
+  let signalLast = 0;
+  let signalEstimateTime = 0;
+  let signalShownBars = -1;
+  let signalLabelShown = "";
+  let tuneDetuneMhz = 0;
 
   // Build controls and maps
   function buildKnobTicks() {
@@ -1360,26 +1430,69 @@
     }
   }
 
-  // Web Audio noise bed
+  // One shared AudioContext for sfx, noise bed and level metering
+  const audioHub = { ctx: null, failed: false };
+  function sharedAudioContext() {
+    if (audioHub.ctx && audioHub.ctx.state !== "closed") return audioHub.ctx;
+    if (audioHub.failed) return null;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      audioHub.failed = true;
+      return null;
+    }
+    try {
+      audioHub.ctx = new AudioContextClass();
+      return audioHub.ctx;
+    } catch (error) {
+      audioHub.failed = true;
+      return null;
+    }
+  }
+
+  // Web Audio noise bed + shortwave tuning synthesis
   class NoiseBed {
     constructor() {
       this.ctx = null;
       this.master = null;
+      this.limiter = null;
+      this.noiseBuffer = null;
       this.staticGain = null;
       this.rainGain = null;
+      this.whistleGain = null;
+      this.whistleFlutter = null;
+      this.whistleAirFilter = null;
+      this.whistleFm = null;
+      this.whistleOsc = null;
+      this.whistleOsc2 = null;
+      this.whistleHarmonic = null;
       this.staticLevel = -1;
       this.rainLevel = -1;
+      this.whistleHz = 0;
+      this.whistleBaseHz = 80;
+      this.whistleBeatHz = 4;
+      this.whistleDrift = 0;
+      this.whistleTarget = 0;
+      this.whistleLastDist = -1;
+      this.flutterPhase = 0;
+      this.wobbleTimer = 0;
+      this.enabled = false;
     }
 
-    makeNoise(context, destination, highpass, lowpass) {
+    makeNoiseBuffer(context) {
+      if (this.noiseBuffer && this.noiseBuffer.sampleRate === context.sampleRate) return this.noiseBuffer;
       const length = Math.floor(context.sampleRate * 3);
       const buffer = context.createBuffer(1, length, context.sampleRate);
       const data = buffer.getChannelData(0);
       for (let index = 0; index < length; index += 1) {
         data[index] = (Math.random() * 2 - 1) * 0.65;
       }
+      this.noiseBuffer = buffer;
+      return buffer;
+    }
+
+    makeNoise(context, destination, highpass, lowpass) {
       const source = context.createBufferSource();
-      source.buffer = buffer;
+      source.buffer = this.makeNoiseBuffer(context);
       source.loop = true;
       const hpf = context.createBiquadFilter();
       hpf.type = "highpass";
@@ -1399,24 +1512,102 @@
 
     ensure() {
       if (this.ctx) return true;
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return false;
+      const context = sharedAudioContext();
+      if (!context) return false;
       try {
-        this.ctx = new AudioContextClass();
+        this.ctx = context;
         this.master = this.ctx.createGain();
         this.master.gain.value = 0;
-        this.master.connect(this.ctx.destination);
-        this.staticGain = this.makeNoise(this.ctx, this.master, 650, 3700);
-        this.rainGain = this.makeNoise(this.ctx, this.master, 1200, 7600);
+        if (typeof this.ctx.createDynamicsCompressor === "function") {
+          this.limiter = this.ctx.createDynamicsCompressor();
+          this.limiter.threshold.value = -14;
+          this.limiter.knee.value = 10;
+          this.limiter.ratio.value = 5;
+          this.limiter.attack.value = 0.004;
+          this.limiter.release.value = 0.16;
+          this.master.connect(this.limiter);
+          this.limiter.connect(this.ctx.destination);
+        } else {
+          this.master.connect(this.ctx.destination);
+        }
+        this.staticGain = this.makeNoise(this.ctx, this.master, 560, 3400);
+        this.rainGain = this.makeNoise(this.ctx, this.master, 900, 5200);
+        // Shortwave heterodyne: two beating carriers, a strained harmonic, breathy air noise and noisy FM.
+        this.whistleGain = this.ctx.createGain();
+        this.whistleGain.gain.value = 0;
+        this.whistleFlutter = this.ctx.createGain();
+        this.whistleFlutter.gain.value = 0.78;
+        this.whistleGain.connect(this.whistleFlutter);
+        this.whistleFlutter.connect(this.master);
+
+        const carrierGain1 = this.ctx.createGain();
+        carrierGain1.gain.value = 0.5;
+        this.whistleOsc = this.ctx.createOscillator();
+        this.whistleOsc.type = "sine";
+        this.whistleOsc.frequency.value = 80;
+        this.whistleOsc.connect(carrierGain1);
+        carrierGain1.connect(this.whistleGain);
+        this.whistleOsc.start();
+
+        const carrierGain2 = this.ctx.createGain();
+        carrierGain2.gain.value = 0.42;
+        this.whistleOsc2 = this.ctx.createOscillator();
+        this.whistleOsc2.type = "sine";
+        this.whistleOsc2.frequency.value = 84;
+        this.whistleOsc2.connect(carrierGain2);
+        carrierGain2.connect(this.whistleGain);
+        this.whistleOsc2.start();
+
+        this.whistleHarmonic = this.ctx.createOscillator();
+        this.whistleHarmonic.type = "sine";
+        this.whistleHarmonic.frequency.value = 190;
+        const harmonicGain = this.ctx.createGain();
+        harmonicGain.gain.value = 0.14;
+        this.whistleHarmonic.connect(harmonicGain);
+        harmonicGain.connect(this.whistleGain);
+        this.whistleHarmonic.start();
+
+        const air = this.ctx.createBufferSource();
+        air.buffer = this.makeNoiseBuffer(this.ctx);
+        air.loop = true;
+        this.whistleAirFilter = this.ctx.createBiquadFilter();
+        this.whistleAirFilter.type = "bandpass";
+        this.whistleAirFilter.frequency.value = 360;
+        this.whistleAirFilter.Q.value = 2.6;
+        const airGain = this.ctx.createGain();
+        airGain.gain.value = 0.34;
+        air.connect(this.whistleAirFilter);
+        this.whistleAirFilter.connect(airGain);
+        airGain.connect(this.whistleGain);
+        air.start(0, Math.random() * 2);
+
+        const fmNoise = this.ctx.createBufferSource();
+        fmNoise.buffer = this.makeNoiseBuffer(this.ctx);
+        fmNoise.loop = true;
+        const fmLowpass = this.ctx.createBiquadFilter();
+        fmLowpass.type = "lowpass";
+        fmLowpass.frequency.value = 7;
+        this.whistleFm = this.ctx.createGain();
+        this.whistleFm.gain.value = 0;
+        fmNoise.connect(fmLowpass);
+        fmLowpass.connect(this.whistleFm);
+        this.whistleFm.connect(this.whistleOsc.frequency);
+        this.whistleFm.connect(this.whistleOsc2.frequency);
+        this.whistleFm.connect(this.whistleHarmonic.frequency);
+        fmNoise.start(0, Math.random() * 2);
         return true;
       } catch (error) {
         this.ctx = null;
+        this.master = null;
+        this.limiter = null;
+        this.noiseBuffer = null;
         return false;
       }
     }
 
     enable() {
       if (!this.ensure()) return;
+      this.enabled = true;
       if (this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => {});
       }
@@ -1427,14 +1618,17 @@
     }
 
     disable() {
+      this.enabled = false;
       if (!this.ctx) return;
       const now = this.ctx.currentTime;
       this.master.gain.cancelScheduledValues(now);
       this.master.gain.setTargetAtTime(0, now, 0.06);
+      this.clearTuning();
     }
 
     setStatic(level) {
-      const next = clamp(level, 0, 1);
+      let next = clamp(level, 0, 1);
+      if (next < 0.004) next = 0;
       if (Math.abs(next - this.staticLevel) < 0.004) return;
       this.staticLevel = next;
       this.apply();
@@ -1447,13 +1641,92 @@
       this.apply();
     }
 
+    setTuning(distanceMhz) {
+      const dist = Math.max(0, Number(distanceMhz) || 0);
+      if (dist <= LOCK_MHZ) {
+        this.clearTuning();
+        return;
+      }
+      const gapSpan = Math.max(0.01, FREQ_STEP * 0.5 - LOCK_MHZ);
+      const t = clamp((dist - LOCK_MHZ) / gapSpan, 0, 1.3);
+      const baseHz = 80 + dist * 6200;
+      const whistleLevel = clamp(Math.pow(Math.min(1, t), 0.72) * 0.058, 0, 0.058);
+      this.whistleHz = Math.round(baseHz);
+      this.whistleBaseHz = baseHz;
+      this.whistleTarget = whistleLevel;
+      if (this.whistleLastDist < 0 || Math.abs(dist - this.whistleLastDist) > 0.06) {
+        this.whistleLastDist = dist;
+        this.whistleDrift = (Math.random() - 0.5) * baseHz * 0.02;
+        this.whistleBeatHz = 3 + Math.min(13, baseHz * 0.007) + Math.random() * 2.6;
+      }
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const peak = Math.max(40, baseHz + this.whistleDrift);
+      this.whistleOsc.frequency.setTargetAtTime(peak, now, 0.03);
+      this.whistleOsc2.frequency.setTargetAtTime(peak + this.whistleBeatHz, now, 0.03);
+      this.whistleHarmonic.frequency.setTargetAtTime(peak * 2.37, now, 0.045);
+      this.whistleAirFilter.frequency.setTargetAtTime(clamp(peak * 2.1 + 260, 240, 9000), now, 0.05);
+      this.whistleFm.gain.setTargetAtTime(baseHz * 1.5 + 80, now, 0.09);
+      this.whistleGain.gain.setTargetAtTime(whistleLevel, now, 0.055);
+      this.startWobble();
+    }
+
+    startWobble() {
+      if (this.wobbleTimer) return;
+      const tick = () => {
+        this.wobbleTimer = 0;
+        if (!this.ctx || !this.enabled || this.whistleTarget <= 0.0005) return;
+        const now = this.ctx.currentTime;
+        const base = this.whistleBaseHz;
+        this.whistleDrift = this.whistleDrift * 0.72 + (Math.random() - 0.5) * (base * 0.04 + 8);
+        this.whistleBeatHz = clamp(this.whistleBeatHz + (Math.random() - 0.5) * 2.4, 2.2, 17);
+        const drift = this.whistleDrift;
+        const peak = Math.max(40, base + drift);
+        this.whistleOsc.frequency.setTargetAtTime(peak, now, 0.035);
+        this.whistleOsc2.frequency.setTargetAtTime(peak + this.whistleBeatHz, now, 0.035);
+        this.whistleHarmonic.frequency.setTargetAtTime(peak * 2.37, now, 0.05);
+        this.whistleAirFilter.frequency.setTargetAtTime(clamp(peak * 2.1 + 260, 240, 9000), now, 0.06);
+        this.flutterPhase += 0.55 + Math.random() * 1.1;
+        let flutter = 0.78 + 0.17 * Math.sin(this.flutterPhase) + 0.09 * Math.sin(this.flutterPhase * 2.63 + 1.3);
+        if (Math.random() < 0.16) flutter *= 0.45 + Math.random() * 0.3;
+        this.whistleFlutter.gain.setTargetAtTime(clamp(flutter, 0.18, 1.05), now, 0.045);
+        this.wobbleTimer = window.setTimeout(tick, 65 + Math.random() * 115);
+      };
+      this.wobbleTimer = window.setTimeout(tick, 45);
+    }
+
+    stopWobble() {
+      if (!this.wobbleTimer) return;
+      window.clearTimeout(this.wobbleTimer);
+      this.wobbleTimer = 0;
+    }
+
+    clearTuning() {
+      this.whistleTarget = 0;
+      this.whistleLastDist = -1;
+      this.stopWobble();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      this.whistleGain.gain.setTargetAtTime(0, now, 0.06);
+    }
+
     apply() {
       if (!this.ctx) return;
       const now = this.ctx.currentTime;
-      const staticTarget = 0.011 + clamp(this.staticLevel, 0, 1) * 0.085;
-      const rainTarget = clamp(this.rainLevel || 0, 0, 1) * 0.058;
-      this.staticGain.gain.setTargetAtTime(staticTarget, now, 0.05);
+      const staticTarget = 0.008 + clamp(this.staticLevel, 0, 1) * 0.13;
+      const rainTarget = clamp(this.rainLevel || 0, 0, 1) * 0.02;
+      this.staticGain.gain.setTargetAtTime(staticTarget, now, 0.045);
       this.rainGain.gain.setTargetAtTime(rainTarget, now, 0.25);
+    }
+
+    getTuningInfo() {
+      return {
+        whistleHz: this.whistleHz,
+        whistleLevel: this.whistleTarget || 0,
+        whistleDrift: Math.round(this.whistleDrift * 10) / 10,
+        whistleBeatHz: Math.round(this.whistleBeatHz * 100) / 100,
+        staticLevel: clamp(this.staticLevel || 0, 0, 1)
+      };
     }
   }
 
@@ -1468,10 +1741,10 @@
 
     ensure() {
       if (this.ctx) return true;
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return false;
+      const context = sharedAudioContext();
+      if (!context) return false;
       try {
-        this.ctx = new AudioContextClass();
+        this.ctx = context;
         this.master = this.ctx.createGain();
         this.master.gain.value = 1;
         if (typeof this.ctx.createDynamicsCompressor === "function") {
@@ -1551,6 +1824,24 @@
       osc.stop(start + duration + 0.02);
     }
 
+    hum({ when = 0, duration = 0.8, gain = 0.05, freq = 50 }) {
+      const ctx = this.ctx;
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const amp = ctx.createGain();
+      const start = ctx.currentTime + when;
+      const peakAt = start + Math.min(0.28, duration * 0.35);
+      amp.gain.setValueAtTime(0.0001, start);
+      amp.gain.linearRampToValueAtTime(gain, peakAt);
+      amp.gain.setValueAtTime(gain, start + duration * 0.55);
+      amp.gain.linearRampToValueAtTime(0.0001, start + duration);
+      osc.connect(amp);
+      amp.connect(this.master);
+      osc.start(start);
+      osc.stop(start + duration + 0.03);
+    }
+
     trackKnob(position) {
       if (this.lastTickPos === null) {
         this.lastTickPos = position;
@@ -1577,7 +1868,7 @@
       this.tone({ duration: 0.03, gain: 0.2, from: 3500, to: 1100, type: "triangle" });
     }
 
-    powerOn() {
+    powerOn(profile = "tube", hot = false) {
       if (!this.ready()) return;
       this.burst({ duration: 0.014, gain: 0.58, frequency: 3100, q: 0.9 });
       this.burst({ duration: 0.034, gain: 0.46, frequency: 1200, q: 1.0 });
@@ -1585,14 +1876,35 @@
       this.tone({ duration: 0.03, gain: 0.2, from: 2700, to: 1250, type: "triangle" });
       this.burst({ when: 0.07, duration: 0.05, gain: 0.26, frequency: 4200, q: 1.2 });
       this.tone({ when: 0.07, duration: 0.34, gain: 0.14, from: 88, to: 104, type: "sine" });
+      if (profile === "tube") {
+        const duration = hot ? 0.5 : 1.55;
+        this.hum({ when: 0.05, duration, gain: hot ? 0.034 : 0.06, freq: 50 });
+        this.hum({ when: 0.1, duration: duration * 0.9, gain: hot ? 0.016 : 0.026, freq: 100 });
+        this.hum({ when: 0.16, duration: duration * 0.55, gain: 0.011, freq: 150 });
+        if (!hot) {
+          this.tone({ when: 0.08, duration: 0.3, gain: 0.045, from: 2600, to: 3100, type: "sine" });
+          this.burst({ when: 0.26 + Math.random() * 0.28, duration: 0.028, gain: 0.085, frequency: 3200, q: 2.2 });
+          this.burst({ when: 0.74 + Math.random() * 0.36, duration: 0.02, gain: 0.055, frequency: 1900, q: 2.0 });
+        }
+      } else if (profile === "crt") {
+        const duration = hot ? 0.22 : 0.5;
+        this.hum({ when: 0.02, duration, gain: 0.04, freq: 62 });
+        this.tone({ when: 0.02, duration: 0.2, gain: 0.03, from: 72, to: 118, type: "sine" });
+        this.tone({ when: 0.05, duration: 0.32, gain: 0.025, from: 5200, to: 14600, type: "sine" });
+      }
     }
 
-    powerOff() {
+    powerOff(profile = "tube") {
       if (!this.ready()) return;
       this.burst({ duration: 0.016, gain: 0.5, frequency: 2200, q: 0.9 });
       this.burst({ duration: 0.036, gain: 0.38, frequency: 900, q: 1.0 });
       this.tone({ duration: 0.12, gain: 0.4, from: 138, to: 42, type: "sine" });
       this.tone({ duration: 0.034, gain: 0.18, from: 1650, to: 600, type: "triangle" });
+      if (profile === "tube") {
+        this.tone({ when: 0.04, duration: 0.36, gain: 0.05, from: 66, to: 28, type: "sine" });
+      } else if (profile === "crt") {
+        this.tone({ when: 0.03, duration: 0.22, gain: 0.03, from: 3200, to: 160, type: "sine" });
+      }
     }
   }
 
@@ -1688,6 +2000,111 @@
   const staticField = new StaticField(staticCanvas);
 
   // Weather helpers
+  function effectiveWeather(index) {
+    return state.weatherOverride || state.weather[index] || null;
+  }
+
+  function weatherOverrideEntry(preset) {
+    return {
+      temp: preset.temp,
+      code: preset.code,
+      isDay: null,
+      precip: preset.precip || 0,
+      rain: preset.rain || 0,
+      showers: 0,
+      cloud: preset.cloud || 0,
+      wind: 0,
+      utcOffset: null,
+      label: preset.label,
+      key: preset.key
+    };
+  }
+
+  function weatherMoodFor(weather) {
+    if (!weather) return { kind: "clear", ...MOOD_BY_KIND.clear };
+    const info = getWeatherInfo(weather.code);
+    const precip = Math.max(Number(weather.rain) || 0, Number(weather.showers) || 0, Number(weather.precip) || 0);
+    const cloudRaw = Number(weather.cloud);
+    const cloudPct = Number.isFinite(cloudRaw) ? cloudRaw : null;
+    const code = Number(weather.code);
+    let kind;
+    if (info.category === "storm") kind = "storm";
+    else if (info.category === "snow") kind = "snow";
+    else if (info.category === "fog") kind = "fog";
+    else if (info.category === "rain") {
+      if (code === 65 || code === 82 || precip >= 2.2) kind = "downpour";
+      else if (code === 63 || code === 81 || code === 66 || code === 67 || precip >= 0.9) kind = "rain";
+      else kind = "drizzle";
+    } else if (info.category === "cloud") {
+      kind = code === 3 || (cloudPct !== null && cloudPct >= 80) ? "overcast" : "partly";
+    } else if (cloudPct !== null && cloudPct >= 80) {
+      kind = "overcast";
+    } else if (cloudPct !== null && cloudPct >= 40) {
+      kind = "partly";
+    } else {
+      kind = "clear";
+    }
+    return { kind, ...MOOD_BY_KIND[kind] };
+  }
+
+  function computeSceneMood(index) {
+    const station = STATIONS[index];
+    const weather = effectiveWeather(index);
+    const now = new Date();
+    const zoned = getZonedDate(station.tz, now);
+    const isDay = state.dayOverride === 0 || state.dayOverride === 1
+      ? state.dayOverride === 1
+      : weather && (weather.isDay === 0 || weather.isDay === 1)
+        ? weather.isDay === 1
+        : zoned.hour >= 6 && zoned.hour < 18;
+    return { ...weatherMoodFor(weather), day: isDay ? 1 : 0 };
+  }
+
+  function setupWeatherLab() {
+    if (!weatherLab) return;
+    const fragment = document.createDocumentFragment();
+    WEATHER_PRESETS.forEach((preset) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "weather-lab-key";
+      button.dataset.weather = preset.key;
+      button.textContent = preset.label;
+      button.setAttribute("aria-pressed", preset.key === "live" ? "true" : "false");
+      button.setAttribute("aria-label", preset.key === "live" ? "天气：跟随实时天气" : `天气：${preset.label}`);
+      button.addEventListener("click", () => {
+        state.weatherOverride = preset.key === "live" ? null : weatherOverrideEntry(preset);
+        weatherLab.querySelectorAll(".weather-lab-key").forEach((key) => {
+          key.setAttribute("aria-pressed", key === button ? "true" : "false");
+        });
+        applyStationWeather(state.shownIndex);
+      });
+      fragment.appendChild(button);
+    });
+    const separator = document.createElement("span");
+    separator.className = "weather-lab-sep";
+    separator.setAttribute("aria-hidden", "true");
+    fragment.appendChild(separator);
+    DAY_PRESETS.forEach((preset) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "weather-lab-key weather-lab-daykey";
+      button.dataset.daykind = preset.key;
+      button.textContent = preset.label;
+      button.setAttribute("aria-pressed", preset.key === "auto" ? "true" : "false");
+      button.setAttribute("aria-label", `昼夜：${preset.aria}`);
+      button.addEventListener("click", () => {
+        state.dayOverride = preset.key === "auto" ? null : preset.value;
+        weatherLab.querySelectorAll(".weather-lab-daykey").forEach((key) => {
+          key.setAttribute("aria-pressed", key === button ? "true" : "false");
+        });
+        applyStationWeather(state.shownIndex);
+      });
+      fragment.appendChild(button);
+    });
+    weatherLab.appendChild(fragment);
+    weatherLab.hidden = false;
+  }
+
   function setWeatherPill(kind, text) {
     weatherPill.dataset.state = kind;
     weatherPillText.textContent = text;
@@ -1818,12 +2235,14 @@
     return rawPosition - direction * pull;
   }
 
-  function updateSignal(level, label) {
-    const bars = signalMeter.querySelectorAll("i");
-    bars.forEach((bar, index) => {
-      bar.classList.toggle("is-on", index < level);
-    });
-    signalText.textContent = label;
+  function tuningGap(rawPosition) {
+    const nearest = nearestStation(rawPosition);
+    const inTune = nearest.distanceMhz <= LOCK_MHZ;
+    const gapSpan = Math.max(0.001, FREQ_STEP * 0.5 - LOCK_MHZ);
+    const gapNoise = inTune
+      ? 0
+      : clamp(0.16 + 0.84 * ((nearest.distanceMhz - LOCK_MHZ) / gapSpan), 0, 1);
+    return { nearest, inTune, gapNoise };
   }
 
   function updateDialPins(activeIndex) {
@@ -1945,9 +2364,9 @@
   // Weather/clock UI
   function updateSceneMood() {
     const station = STATIONS[state.shownIndex];
-    const weather = state.weather[state.shownIndex];
+    const weather = effectiveWeather(state.shownIndex);
     if (weather) {
-      sceneMood.textContent = `${state.currentPeriod} · ${getWeatherInfo(weather.code).label}`;
+      sceneMood.textContent = `${state.currentPeriod} · ${weather.label || getWeatherInfo(weather.code).label}`;
     } else {
       sceneMood.textContent = `${state.currentPeriod} · 夜空与月相`;
     }
@@ -1965,7 +2384,7 @@
     if (!station) return;
     const now = new Date();
     const zoned = getZonedDate(station.tz, now);
-    const weather = state.weather[state.shownIndex];
+    const weather = effectiveWeather(state.shownIndex);
     state.currentPeriod = periodForHour(zoned.hour);
 
     localClock.textContent = `${pad2(zoned.hour)}:${pad2(zoned.minute)}`;
@@ -1978,29 +2397,40 @@
     timePeriod.textContent = `当地${state.currentPeriod}`;
     timeZone.textContent = getUtcOffsetLabel(station, weather, now);
     updateSceneMood();
+    if (state.scene) {
+      const mood = computeSceneMood(state.shownIndex);
+      if (mood.kind !== state.scene.kind || mood.day !== state.scene.day) {
+        applyStationWeather(state.shownIndex);
+      }
+    }
   }
 
   function applyStationWeather(index) {
     const station = STATIONS[index];
-    const weather = state.weather[index];
+    const weather = effectiveWeather(index);
     const info = weather ? getWeatherInfo(weather.code) : null;
     const rainy = Boolean(weather && isRainWeather(weather.code));
     const rainPresence = rainy ? getRainPresence(weather) : 0;
-    const now = new Date();
-    const zoned = getZonedDate(station.tz, now);
-    const isDay = weather && (weather.isDay === 0 || weather.isDay === 1)
-      ? weather.isDay === 1
-      : zoned.hour >= 6 && zoned.hour < 18;
+    const mood = computeSceneMood(index);
+    const isDay = mood.day === 1;
 
     state.currentRain = rainPresence;
+    state.scene = {
+      ...mood,
+      moonName: state.moon.name,
+      moonIllumination: state.moon.illumination
+    };
     page.dataset.rain = rainy ? "true" : "false";
+    page.dataset.day = isDay ? "day" : "night";
+    page.dataset.weather = mood.kind;
     page.style.setProperty("--rain", rainPresence.toFixed(2));
     nightSceneEl.dataset.rain = rainy ? "true" : "false";
     nightSceneEl.dataset.day = isDay ? "true" : "false";
+    nightSceneEl.dataset.weather = mood.kind;
 
     weatherTemp.textContent = weather ? `${Math.round(weather.temp)}°` : "--°";
     weatherDesc.textContent = weather
-      ? info.label
+      ? weather.label || info.label
       : state.weatherError
         ? "未接通"
         : "同步中";
@@ -2019,16 +2449,17 @@
     nightScene.setStation(index);
     nightScene.setAtmosphere(rainPresence, isDay);
     noiseBed.setRain(rainPresence);
+    window.StageWeather?.setMood?.(state.scene);
     skyCanvas.setAttribute(
       "aria-label",
-      `${station.city}当地夜空，${state.moon.name}，${weather ? info.label : "天气同步中"}`
+      `${station.city}当地夜空，${state.moon.name}，${weather ? weather.label || info.label : "天气同步中"}`
     );
     worldDots.forEach((dot, dotIndex) => {
-      const dotWeather = state.weather[dotIndex];
+      const dotWeather = effectiveWeather(dotIndex);
       dot.classList.toggle("is-rainy", Boolean(dotWeather && isRainWeather(dotWeather.code)));
     });
     dialPins.forEach((pin, pinIndex) => {
-      const pinWeather = state.weather[pinIndex];
+      const pinWeather = effectiveWeather(pinIndex);
       pin.classList.toggle("is-rainy", Boolean(pinWeather && isRainWeather(pinWeather.code)));
     });
   }
@@ -2092,14 +2523,203 @@
     }
   }
 
-  function stopAudioSource() {
-    destroyHls();
+  function stationCanTap(station) {
     try {
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
+      const host = new URL(station.stream, window.location.href).hostname;
+      return !NON_TAP_HOSTS.has(host);
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function ensureAudioTap() {
+    if (audioTap.ready) return true;
+    if (audioTap.failed) return false;
+    const context = sharedAudioContext();
+    if (!context) {
+      audioTap.failed = true;
+      return false;
+    }
+    try {
+      audioTap.ctx = context;
+      audioTap.source = audioTap.ctx.createMediaElementSource(tapAudio);
+      audioTap.gain = audioTap.ctx.createGain();
+      audioTap.gain.gain.value = 0;
+      audioTap.analyser = audioTap.ctx.createAnalyser();
+      audioTap.analyser.fftSize = 512;
+      audioTap.analyser.smoothingTimeConstant = 0.5;
+      audioTap.data = new Uint8Array(audioTap.analyser.fftSize);
+      audioTap.source.connect(audioTap.gain);
+      audioTap.gain.connect(audioTap.analyser);
+      audioTap.analyser.connect(audioTap.ctx.destination);
+      audioTap.ready = true;
+      return true;
+    } catch (error) {
+      audioTap.ctx = null;
+      audioTap.source = null;
+      audioTap.gain = null;
+      audioTap.analyser = null;
+      audioTap.data = null;
+      audioTap.failed = true;
+      return false;
+    }
+  }
+
+  function resumeAudioTap() {
+    const context = sharedAudioContext();
+    if (context && context.state === "suspended") {
+      context.resume().catch(() => {});
+    }
+  }
+
+  function stopRawElement(el) {
+    try {
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
     } catch (error) {
       // No loaded source.
+    }
+  }
+
+  function stopAudioSource() {
+    destroyHls();
+    stopRawElement(audio);
+    stopRawElement(tapAudio);
+    streamGainCurrent = 0;
+    streamGainTarget = 0;
+    if (audioTap.ready && audioTap.gain) audioTap.gain.gain.value = 0;
+    audio.volume = 0;
+    tapAudio.volume = 1;
+  }
+
+  function applyStreamGain() {
+    const value = clamp(streamGainCurrent, 0, 1);
+    if (activeTapped && audioTap.ready && audioTap.gain) {
+      audioTap.gain.gain.value = value;
+      tapAudio.volume = 1;
+    } else {
+      audio.volume = value;
+    }
+  }
+
+  function syncStreamGainTarget() {
+    if (!audioState.on || audioState.failed) {
+      streamGainTarget = 0;
+      return;
+    }
+    if (state.dragging) {
+      streamGainTarget = audioState.playing ? (state.searching ? 0.03 : 0.12) : 0;
+      return;
+    }
+    if (audioState.loading || !audioState.playing) {
+      streamGainTarget = 0;
+      return;
+    }
+    if (tuneAnimation) {
+      streamGainTarget = 0.14;
+      return;
+    }
+    streamGainTarget = PROGRAM_GAIN;
+  }
+
+  function readTapRms() {
+    if (!audioTap.analyser || !audioTap.data) return 0;
+    audioTap.analyser.getByteTimeDomainData(audioTap.data);
+    const data = audioTap.data;
+    let sum = 0;
+    for (let index = 0; index < data.length; index += 1) {
+      const value = (data[index] - 128) / 128;
+      sum += value * value;
+    }
+    return Math.sqrt(sum / data.length);
+  }
+
+  function rmsToSignal(rms) {
+    if (!(rms > 0.00005)) return 0.05;
+    const db = 20 * Math.log10(rms);
+    return clamp(Math.pow(clamp((db + 48) / 40, 0, 1), 0.85), 0.05, 1);
+  }
+
+  function estimateSignalLevel() {
+    const t = signalEstimateTime;
+    const walk =
+      Math.sin(t * 1.73) * 0.16 +
+      Math.sin(t * 3.11 + 1.2) * 0.11 +
+      Math.sin(t * 6.7 + 0.4) * 0.06 +
+      Math.sin(t * 11.3 + 2.1) * 0.035;
+    return clamp(0.58 + walk, 0.22, 0.96);
+  }
+
+  function computeSignalTarget(dt) {
+    if (!audioState.on || audioState.failed) return 0;
+    if (state.searching) {
+      signalEstimateTime += dt * 6;
+      return clamp(0.12 + 0.1 * Math.abs(Math.sin(signalEstimateTime * 7.3)) + Math.random() * 0.05, 0, 0.3);
+    }
+    if (!audioState.playing) {
+      signalEstimateTime += dt;
+      return audioState.loading ? 0.1 : 0;
+    }
+    if (state.dragging) {
+      signalEstimateTime += dt;
+      return clamp(0.16 + 0.08 * Math.abs(Math.sin(signalEstimateTime * 8.1)), 0, 0.3);
+    }
+    if (activeTapped && audioTap.ready && audioTap.analyser) {
+      return rmsToSignal(readTapRms());
+    }
+    signalEstimateTime += dt;
+    return estimateSignalLevel();
+  }
+
+  function signalFrame(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - (signalLast || now)) / 1000));
+    signalLast = now;
+    const target = computeSignalTarget(dt);
+    const tau = target > signalLevel ? 0.035 : 0.2;
+    signalLevel += (target - signalLevel) * (1 - Math.exp(-dt / tau));
+    if (signalLevel < 0.002 && target < 0.002) signalLevel = 0;
+
+    const gainTau = streamGainTarget > streamGainCurrent ? 0.07 : 0.11;
+    streamGainCurrent += (streamGainTarget - streamGainCurrent) * (1 - Math.exp(-dt / gainTau));
+    if (Math.abs(streamGainTarget - streamGainCurrent) < 0.002) streamGainCurrent = streamGainTarget;
+    applyStreamGain();
+
+    const bars = Math.min(5, Math.max(0, Math.ceil((signalLevel - 0.02) * 5.4)));
+    if (bars !== signalShownBars) {
+      signalShownBars = bars;
+      signalMeter.querySelectorAll("i").forEach((bar, index) => {
+        bar.classList.toggle("is-on", index < bars);
+      });
+    }
+    const label = state.searching
+      ? "噪声"
+      : !audioState.on || audioState.failed
+        ? "待机"
+        : audioState.loading
+          ? "接入中"
+          : audioState.playing
+            ? (bars >= 4 ? "信号强" : bars >= 2 ? "信号中" : "信号弱")
+            : "待机";
+    if (label !== signalLabelShown) {
+      signalLabelShown = label;
+      if (signalText) signalText.textContent = label;
+    }
+
+    const keepGoing = audioState.on && !audioState.failed;
+    if (keepGoing || signalLevel > 0.002 || Math.abs(streamGainCurrent) > 0.002) {
+      signalRaf = requestAnimationFrame(signalFrame);
+    } else {
+      signalRaf = 0;
+      signalLast = 0;
+      applyStreamGain();
+    }
+  }
+
+  function startSignalLoop() {
+    if (!signalRaf) {
+      signalLast = 0;
+      signalRaf = requestAnimationFrame(signalFrame);
     }
   }
 
@@ -2115,6 +2735,7 @@
       audioState.notice = "浏览器拦住了自动播放 · 拨动电源开关开机";
       stopAudioSource();
       noiseBed.disable();
+      syncStreamGainTarget();
       renderAudioUI();
       return;
     }
@@ -2132,6 +2753,8 @@
     audioState.pausedForTune = false;
     stopAudioSource();
     noiseBed.disable();
+    noiseBed.clearTuning();
+    syncStreamGainTarget();
     renderAudioUI();
   }
 
@@ -2149,12 +2772,23 @@
     audioState.pausedForTune = false;
     audioState.notice = "";
 
-    try {
-      audio.pause();
-    } catch (error) {
-      // No active source yet.
+    stopRawElement(audio);
+    stopRawElement(tapAudio);
+    const canTap = stationCanTap(station) && ensureAudioTap();
+    const el = canTap ? tapAudio : audio;
+    activeEl = el;
+    activeTapped = canTap;
+    streamGainCurrent = 0;
+    streamGainTarget = 0;
+    if (canTap) {
+      resumeAudioTap();
+      if (audioTap.gain) audioTap.gain.gain.value = 0;
+      tapAudio.volume = 1;
+    } else {
+      audio.volume = 0;
     }
-    audio.volume = 0.84;
+    noiseBed.clearTuning();
+    if (noiseBed.enabled) noiseBed.setStatic(0.22);
     renderAudioUI();
 
     const isHls = /\.m3u8(\?|$)/i.test(station.stream);
@@ -2165,9 +2799,9 @@
       && HlsCtor.isSupported();
 
     if (useHlsJs) {
-      audio.removeAttribute("src");
+      el.removeAttribute("src");
       try {
-        audio.load();
+        el.load();
       } catch (error) {
         // The element had no source yet.
       }
@@ -2189,7 +2823,7 @@
       });
       instance.on(HlsCtor.Events.MANIFEST_PARSED, () => {
         if (token !== streamToken || instance !== hlsInstance || !autoplay) return;
-        const playPromise = audio.play();
+        const playPromise = el.play();
         if (playPromise && typeof playPromise.catch === "function") {
           playPromise.catch((error) => handlePlayFailure(token, error));
         }
@@ -2208,12 +2842,12 @@
         }
         handleStreamFailure(token);
       });
-      instance.attachMedia(audio);
+      instance.attachMedia(el);
     } else {
-      audio.src = station.stream;
-      audio.load();
+      el.src = station.stream;
+      el.load();
       if (autoplay) {
-        const playPromise = audio.play();
+        const playPromise = el.play();
         if (playPromise && typeof playPromise.catch === "function") {
           playPromise.catch((error) => handlePlayFailure(token, error));
         }
@@ -2221,7 +2855,7 @@
     }
 
     streamTimer = setTimeout(() => {
-      if (token === streamToken && audioState.on && (audioState.loading || audio.paused)) {
+      if (token === streamToken && audioState.on && (audioState.loading || el.paused)) {
         handleStreamFailure(token);
       }
     }, 15000);
@@ -2229,7 +2863,11 @@
 
   function enableSound() {
     clearPowerOnTimer();
-    sfx.powerOn();
+    const profile = SKIN_SFX[state.skin] || "led";
+    const hot = lastPowerOffAt > 0 && Date.now() - lastPowerOffAt < 9000;
+    sfx.powerOn(profile, hot);
+    ensureAudioTap();
+    resumeAudioTap();
     userMuted = false;
     audioState.notice = "";
     audioState.failed = false;
@@ -2238,18 +2876,21 @@
     audioState.loading = true;
     audioState.playing = false;
     renderAudioUI();
+    startSignalLoop();
     powerOnTimer = setTimeout(() => {
       powerOnTimer = 0;
       if (!audioState.on) return;
       noiseBed.enable();
-      noiseBed.setStatic(0);
+      noiseBed.setStatic(0.16);
       noiseBed.setRain(state.currentRain);
       loadStreamForStation(state.activeIndex, { autoplay: true });
     }, POWER_ON_DELAY);
   }
 
   function disableSound({ rememberMute = true } = {}) {
-    sfx.powerOff();
+    lastPowerOffAt = Date.now();
+    const profile = SKIN_SFX[state.skin] || "led";
+    sfx.powerOff(profile);
     clearPowerOnTimer();
     if (rememberMute) userMuted = true;
     streamToken += 1;
@@ -2261,18 +2902,16 @@
     audioState.failed = false;
     audioState.pausedForTune = false;
     audioState.notice = "";
+    noiseBed.clearTuning();
+    noiseBed.setStatic(0);
     noiseBed.disable();
+    syncStreamGainTarget();
     renderAudioUI();
   }
 
-  function pauseStreamForTuning() {
-    if (!audioState.on) return;
-    streamToken += 1;
-    clearStreamTimer();
-    stopAudioSource();
-    audioState.loading = false;
-    audioState.playing = false;
-    audioState.pausedForTune = true;
+  function beginTuning() {
+    if (audioState.on) audioState.pausedForTune = true;
+    syncStreamGainTarget();
     renderAudioUI();
   }
 
@@ -2310,9 +2949,7 @@
     if (searching) {
       onairDot.classList.add("is-search");
       stationKicker.textContent = "正在搜索";
-      updateSignal(1, "噪声");
     } else {
-      updateSignal(5, "满格");
       if (failed) onairDot.classList.add("is-error");
       else if (on && playing) onairDot.classList.add("is-live");
     }
@@ -2354,11 +2991,14 @@
     streamState.textContent = stateText;
     streamState.dataset.state = dataState;
     streamNote.textContent = note;
+    syncStreamGainTarget();
   }
 
   // Station changes
   function commitStation(index, { gesture = false, auto = false } = {}) {
     clearTuneAnimation();
+    noiseBed.clearTuning();
+    tuneDetuneMhz = 0;
     state.searching = false;
     state.dragging = false;
     state.activeIndex = index;
@@ -2394,6 +3034,9 @@
       });
       staticField.set(0);
       noiseBed.setStatic(0);
+      noiseBed.clearTuning();
+      tuneDetuneMhz = 0;
+      syncStreamGainTarget();
       return;
     }
 
@@ -2403,6 +3046,9 @@
       });
       staticField.set(0);
       noiseBed.setStatic(0);
+      noiseBed.clearTuning();
+      tuneDetuneMhz = 0;
+      syncStreamGainTarget();
       return;
     }
 
@@ -2423,6 +3069,10 @@
       const noise = Math.sin(Math.PI * progress) * 0.52;
       staticField.set(noise);
       noiseBed.setStatic(noise);
+      const near = nearestStation(position);
+      tuneDetuneMhz = near.distanceMhz;
+      noiseBed.setTuning(near.distanceMhz <= LOCK_MHZ ? 0 : near.distanceMhz);
+      syncStreamGainTarget();
 
       if (progress < 1) {
         tuneAnimation = { raf: requestAnimationFrame(frame) };
@@ -2433,6 +3083,9 @@
         });
         staticField.set(0);
         noiseBed.setStatic(0);
+        noiseBed.clearTuning();
+        tuneDetuneMhz = 0;
+        syncStreamGainTarget();
       }
     };
 
@@ -2449,6 +3102,17 @@
 
     if (sameStation && gesture && audioState.on && !audioState.failed) {
       state.hasInteracted = true;
+      state.searching = false;
+      state.dragging = false;
+      receiver.classList.remove("is-searching");
+      page.dataset.search = "false";
+      audioState.pausedForTune = false;
+      staticField.set(0);
+      noiseBed.setStatic(0);
+      noiseBed.clearTuning();
+      tuneDetuneMhz = 0;
+      syncStreamGainTarget();
+      renderAudioUI();
       return;
     }
 
@@ -2508,7 +3172,7 @@
       drag.moved = true;
       state.dragging = true;
       knob.classList.add("is-dragging");
-      pauseStreamForTuning();
+      beginTuning();
     }
 
     const angle = pointerAngle(event);
@@ -2523,15 +3187,13 @@
 
     const displayPosition = applyMagnet(drag.rawPosition);
     setVisualPosition(displayPosition, { dragging: true });
-    const nearest = nearestStation(drag.rawPosition);
-    const inTune = nearest.distanceMhz <= LOCK_MHZ;
-    const gapSpan = Math.max(0.001, (FREQ_STEP * 0.5) - LOCK_MHZ);
-    const gapNoise = inTune
-      ? 0
-      : clamp(0.16 + 0.84 * ((nearest.distanceMhz - LOCK_MHZ) / gapSpan), 0, 1);
+    const { nearest, inTune, gapNoise } = tuningGap(drag.rawPosition);
+    tuneDetuneMhz = nearest.distanceMhz;
     state.staticLevel = gapNoise;
     staticField.set(gapNoise);
     noiseBed.setStatic(gapNoise);
+    noiseBed.setTuning(inTune ? 0 : nearest.distanceMhz);
+    syncStreamGainTarget();
 
     if (inTune) {
       const changed = state.searching || state.shownIndex !== nearest.index;
@@ -2576,10 +3238,17 @@
     staticField.burst(0.25);
 
     if (!cancelled) {
-      jumpToStation(index, { gesture: true });
+      tuneCommit(drag.rawPosition);
     } else {
+      audioState.pausedForTune = false;
+      noiseBed.clearTuning();
+      noiseBed.setStatic(0);
+      tuneDetuneMhz = 0;
+      state.staticLevel = 0;
       commitStation(index, { gesture: false });
       animateTuneTo(target);
+      syncStreamGainTarget();
+      renderAudioUI();
     }
   }
 
@@ -2802,29 +3471,38 @@
     }
   });
 
-  audio.addEventListener("playing", () => {
-    if (!audioState.on) return;
-    clearStreamTimer();
-    audioState.loading = false;
-    audioState.playing = true;
-    audioState.failed = false;
-    audioState.notice = "";
-    renderAudioUI();
-  });
+  function bindStreamElement(el) {
+    el.addEventListener("playing", () => {
+      if (el !== activeEl || !audioState.on) return;
+      clearStreamTimer();
+      audioState.loading = false;
+      audioState.playing = true;
+      audioState.failed = false;
+      audioState.notice = "";
+      if (!state.dragging && !state.searching && !tuneAnimation) {
+        noiseBed.setStatic(0);
+      }
+      syncStreamGainTarget();
+      renderAudioUI();
+    });
 
-  const handleBuffering = () => {
-    if (!audioState.on || state.searching || state.dragging) return;
-    audioState.loading = true;
-    audioState.playing = false;
-    renderAudioUI();
-  };
-  audio.addEventListener("waiting", handleBuffering);
-  audio.addEventListener("stalled", handleBuffering);
+    const handleBuffering = () => {
+      if (el !== activeEl || !audioState.on || state.searching || state.dragging) return;
+      audioState.loading = true;
+      audioState.playing = false;
+      syncStreamGainTarget();
+      renderAudioUI();
+    };
+    el.addEventListener("waiting", handleBuffering);
+    el.addEventListener("stalled", handleBuffering);
 
-  audio.addEventListener("error", () => {
-    if (!audioState.on) return;
-    handleStreamFailure(streamToken);
-  });
+    el.addEventListener("error", () => {
+      if (el !== activeEl || !audioState.on) return;
+      handleStreamFailure(streamToken);
+    });
+  }
+  bindStreamElement(audio);
+  bindStreamElement(tapAudio);
 
   let moonBucket = Math.floor(Date.now() / 600000);
   window.setInterval(() => {
@@ -2853,7 +3531,7 @@
     }
 
     worldDots.forEach((dot, index) => {
-      const weather = state.weather[index];
+      const weather = effectiveWeather(index);
       dot.classList.toggle("is-rainy", Boolean(weather && isRainWeather(weather.code)));
     });
 
@@ -2903,20 +3581,17 @@
     state.hasInteracted = true;
     if (!state.dragging) {
       state.dragging = true;
-      pauseStreamForTuning();
+      beginTuning();
     }
     const raw = clamp(rawPosition, 0, 1);
     state.rawPos = raw;
     setVisualPosition(applyMagnet(raw), { dragging: true });
-    const nearest = nearestStation(raw);
-    const inTune = nearest.distanceMhz <= LOCK_MHZ;
-    const gapSpan = Math.max(0.001, FREQ_STEP * 0.5 - LOCK_MHZ);
-    const gapNoise = inTune
-      ? 0
-      : clamp(0.16 + 0.84 * ((nearest.distanceMhz - LOCK_MHZ) / gapSpan), 0, 1);
+    const { nearest, inTune, gapNoise } = tuningGap(raw);
+    tuneDetuneMhz = nearest.distanceMhz;
     state.staticLevel = gapNoise;
     staticField.set(gapNoise);
     noiseBed.setStatic(gapNoise);
+    noiseBed.setTuning(inTune ? 0 : nearest.distanceMhz);
     if (inTune) {
       const changed = state.searching || state.shownIndex !== nearest.index;
       if (state.searching) {
@@ -2933,14 +3608,39 @@
       knob.setAttribute("aria-valuetext", "正在搜索信号");
       if (!state.searching) enterSearchState();
     }
+    syncStreamGainTarget();
   }
 
   function tuneCommit(rawPosition) {
     const nearest = nearestStation(clamp(rawPosition, 0, 1));
-    state.rawPos = stationPos(STATIONS[nearest.index]);
+    const target = stationPos(STATIONS[nearest.index]);
+    const keepStream = nearest.index === state.activeIndex && audioState.on && audioState.playing && !audioState.failed;
+    state.rawPos = target;
     state.dragging = false;
+    state.searching = false;
+    receiver.classList.remove("is-searching");
+    page.dataset.search = "false";
+    audioState.pausedForTune = false;
+    noiseBed.clearTuning();
+    tuneDetuneMhz = 0;
     staticField.burst(0.25);
+    if (keepStream) {
+      state.hasInteracted = true;
+      state.staticLevel = 0;
+      setVisualPosition(target, {
+        ariaText: `${STATIONS[nearest.index].freq.toFixed(2)} 兆赫，${STATIONS[nearest.index].city}，${STATIONS[nearest.index].station}`
+      });
+      staticField.set(0);
+      noiseBed.setStatic(0);
+      showStation(nearest.index);
+      sfx.detent();
+      syncStreamGainTarget();
+      renderAudioUI();
+      return;
+    }
     jumpToStation(nearest.index, { gesture: true });
+    syncStreamGainTarget();
+    renderAudioUI();
   }
 
   window.NightRadio = Object.freeze({
@@ -2961,8 +3661,29 @@
         rawPos: state.rawPos,
         searching: state.searching,
         dragging: state.dragging,
-        favorites: [...favorites]
+        signalLevel: Number(signalLevel.toFixed(3)),
+        signalMode: activeTapped && audioTap.ready ? "live" : "estimate",
+        streamTapped: activeTapped,
+        streamGain: Number(streamGainCurrent.toFixed(3)),
+        streamGainTarget: Number(streamGainTarget.toFixed(3)),
+        programGain: PROGRAM_GAIN,
+        tapState: audioTap.ctx?.state || "none",
+        tapRms: Number(readTapRms().toFixed(4)),
+        tapPaused: activeEl.paused,
+        tune: {
+          detuneMhz: Number(tuneDetuneMhz.toFixed(3)),
+          ...noiseBed.getTuningInfo()
+        },
+        favorites: [...favorites],
+        weatherOverride: state.weatherOverride ? state.weatherOverride.key : "live",
+        dayOverride: state.dayOverride === 1 ? "day" : state.dayOverride === 0 ? "night" : "auto",
+        scene: state.scene ? { ...state.scene } : null
       };
+    },
+    getScene() {
+      return state.scene
+        ? { ...state.scene }
+        : { kind: "clear", day: 1, cloud: 0.1, rain: 0, snow: 0, fog: 0, storm: 0 };
     },
     togglePower() {
       soundButton.click();
@@ -2982,7 +3703,10 @@
 
   // Initialize
   ["pointerdown", "keydown"].forEach((type) => {
-    window.addEventListener(type, () => sfx.unlock(), { capture: true, passive: true });
+    window.addEventListener(type, () => {
+      sfx.unlock();
+      resumeAudioTap();
+    }, { capture: true, passive: true });
   });
 
   applySkin(document.documentElement.dataset.skin || "golden", { persist: false });
@@ -2990,6 +3714,7 @@
   buildDial();
   syncMapAccessibility();
   renderFavorites();
+  setupWeatherLab();
 
   const initialStation = STATIONS[initialIndex];
   showStation(initialIndex);

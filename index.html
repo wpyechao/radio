@@ -50,6 +50,7 @@
   </script>
   <script src="https://registry.npmmirror.com/hls.js/1.7.5/files/dist/hls.min.js" defer></script>
   <script src="assets/radio3d.js" defer></script>
+  <script src="assets/stage.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -123,6 +124,8 @@
         <p class="fav-empty" id="favEmpty">还没有收藏电台，点这里或电台名旁的星标收藏当前台。</p>
       </div>
     </div>
+
+    <div class="weather-lab" id="weatherLab" role="group" aria-label="天气与昼夜"></div>
 
     <div class="room" aria-hidden="true">
       <div class="room-light"></div>
@@ -299,8 +302,10 @@
       </section>
 
       <div class="radio3d" id="radio3d">
+        <canvas class="stage-sky" id="stageSky" aria-hidden="true"></canvas>
         <canvas class="radio3d-canvas" id="radio3dCanvas" tabindex="0" role="application"
           aria-label="当前年代收音机 3D 模型。拖动空白处旋转，拖动旋钮换台，点击电源开关或按空格开机，滚轮或加减号缩放，上下方向键调整俯仰，左右方向键切换电台"></canvas>
+        <canvas class="stage-fx" id="stageFx" aria-hidden="true"></canvas>
         <div class="radio3d-loading" id="radio3dLoading" role="status">正在加载 3D 引擎…</div>
         <div class="radio3d-hint" aria-hidden="true">
           <span>拖动旋转</span><i>·</i><span>拖旋钮换台</span><i>·</i><span>点开关</span><i>·</i><span>缩放</span><i>·</i><span>←→切台</span>

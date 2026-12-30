@@ -2,11 +2,11 @@
 
 ## 定位与状态
 
-- 纯静态单页，无构建、无框架；8 套年代皮肤 + 25 路网络电台（国内音乐台 6 路）+ 收藏电台 + 实时天气/月相 + 拟物旋钮/开关音效 + 3D 播放弹动。**页面只呈现 3D 机身**：原 2D 机身 DOM（`section.radio#console`）保留但永久 `display:none`，仅作为数据/逻辑源。
+- 纯静态单页，无构建、无框架；8 套年代皮肤 + 25 路网络电台（国内 11 路）+ 收藏电台 + 实时天气/月相 + 常驻天气/昼夜面板 + 2D 舞台天气（背景+机身前前景）+ 3D 屏幕天气 + 3D 直接光随天气联动/闪电同步 + 拟物旋钮/开关音效 + 3D 播放弹动 + 真实扫台（啸叫/底噪/邻台预听）+ 音频驱动信号柱 + 电子管预热。**页面只呈现 3D 机身**：原 2D 机身 DOM（`section.radio#console`）保留但永久 `display:none`，仅作为数据/逻辑源。
 - 8 套皮肤全部接入 3D 整机：`models/<name>.sculta` → Sculta 导出 GLB → `tools/pack-model.mjs` 生成内嵌 `assets/models/<name>.glb.js` → `assets/radio3d.js` 按当前 `html[data-skin]` 渲染。
-- 当前验证基线（2026-12-30）：`check-3d`（默认即 3D、无 2D 切换、8 套桌面交互 + 侧面机身遮挡控件不可误触 + 移动端）全绿；`check-favorites`（收藏 / 换台键 / 拟物音效 / 3D 旋钮棘轮 / 播放态 / 移动端顶栏）全绿；`check-playback`（开机延迟 150ms / 3D 左右键切台 / 8 套喇叭组播放脉冲与停播回位）全绿；`check-file` 8 套 `file://` 全绿；`check-skins`（皮肤面板 + 3D 模型跟随）、`check-input`（3D 旋钮拖拽）、`measure golden`（3D 移动端适配）、`audit-models`（含 8 套喇叭动效防越界/防穿模）通过。
+- 当前验证基线（2026-12-30，本地未提交）：`check-tuning`（扫台啸叫/底噪、音频驱动信号柱含 estimate 兜底、电子管预热曲线）、`check-weather-lab`、`check-stage`（舞台+前景层+灯光联动+闪电）、`check-3d`、`check-favorites`、`check-playback`、`check-file`（8 套 `file://`）、`check-skins`、`check-input`、`measure golden`、`audit-models`（含信号柱安装面/碰撞新规则）全绿。以上为本地工作区状态，线上仍是 `8e52ed4`。
 - 页面运行时不引入构建工具；Three.js 走 `index.html` importmap 指向 npmmirror：`https://registry.npmmirror.com/three/0.169.0/files/`（`three` 与 `three/addons/`）；hls.js 1.7.5 同样走 npmmirror：`https://registry.npmmirror.com/hls.js/1.7.5/files/dist/hls.min.js`，本地不再保留 `assets/vendor/hls.min.js`。
-- 页面入口：`index.html` + `app.js` + `styles.css`（基础机身与 3D 覆盖层）+ `skins.css`（换肤面板与其余皮肤）。
+- 页面入口：`index.html` + `app.js` + `styles.css`（基础机身与 3D 覆盖层）+ `skins.css`（换肤面板与其余皮肤）+ `assets/stage.js`（2D 天气舞台与机身前前景层）。
 - 线上部署：`https://radio.impyc.cn`（域名 A 记录指向 `fund-ecs`），静态根 `/var/www/radio`，Nginx `/etc/nginx/conf.d/radio.conf`（443，gzip，`Cache-Control: no-cache`），证书 `/etc/nginx/certs/radio-impyc.crt|.key` 由 acme.sh（`dns_ali`）自动续期（到期 2027-03-30，`Le_ReloadCmd=systemctl reload nginx`）；80 端口由 `/etc/nginx/sites-available/default` 统一 301 到 HTTPS。当前线上已同步到 `8e52ed4`，线上 Chrome 冒烟通过（space 模型加载、npmmirror CDN、正面 hover、侧面遮挡不误触、无控制台/网络错误）。发布流程：先 commit + push GitHub，再用 `git archive` 只打包运行文件 `index.html app.js styles.css skins.css assets/`（`assets/` 含 `radio3d.js`、字体与 `assets/models/*.glb.js`，不含 `models/`、`work/`、`tools/`）上传解压到 `/var/www/radio`，最后 `nginx -t && systemctl reload nginx`；完整命令见 `HANDOFF.md`。注意 `assets/models/*.glb` 原始导出也会随目录上传但运行时只加载 `.glb.js`。
 - 交接摘要：`HANDOFF.md` 记录当前基线、部署步骤、常见坑与待办，状态变化时同步更新。
 
@@ -43,6 +43,17 @@
 - API：`app.js` 暴露 `window.NightRadio = { getState, togglePower, setPower, stepStation, tunePreview, tuneCommit }`；`radio3d.js` 暴露 `window.Radio3D = { show, resetView, locate(), getState() }`。`getState()` 返回 `on/ready/loading/skin/targetSkin/model/power/powerKey/leverX/leverTravel/signalEmissive/pointerRot/vibe/speakerParts/speakerScale/speakerZ/bodyY/bodyZ/view`；其中 `speakerParts` 是当前活动组组件数、`speakerScale` 是第一件的 XY 缩放、`speakerZ` 是实际 +Z 前推量；`locate()` 返回当前模型旋钮/开关投影坐标与 canvas rect，供验收脚本用。`NightRadio.getState()` 含 `powerOn/powerFailed/powerLoading/playing/powerState/stationIndex/...`。
 - 3D 播放弹动（`advanceVibration(dt)`，tick 每帧调用）：以 `#console.is-playing` 为触发/停止信号，`state.vibe` 做平滑包络（attack 约 6/s、release 约 4.5/s）；**这是柔和低频的“正在播放”轻弹，不是高频抖动**：`pulse = |sin(t*3.7)|^1.8`（约 0.8s 一次，≈1.2Hz）、`breathe = 0.86 + 0.14*sin(t*1.7)`；整机 `model` 只做 `y += pulse*1.4mm*amp`、`z += pulse*0.4mm*amp`，**不旋转**。活动喇叭组来自 `assets/radio3d.js` 顶部 `SPEAKER_MOTION`（gothic：speaker_cloth+grille_bars+rose_glass/spokes/rings/gems/hub/hub_gem 共 8 件 1.8%/不前推；golden：speaker_rings+speaker_dust 2.0%/1.8mm；seafoam：grille_center+grille_hub+hub_rings+hub_dot 2.0%/1.8mm；space：speaker_ring+speaker_bar+speaker_dust+speaker_dust_ring 2.0%/1.8mm；neon：speaker_outer_rings+speaker_recess+speaker_inner+speaker_neon_left/right+speaker_orb 共 6 件 2.0%/1.8mm；clear：speaker_cone_outer+speaker_ring+speaker_mid+speaker_mid_ring+speaker_inner+speaker_dust 2.0%/1.8mm；alu：speaker_cloth+weave_cross+weave_ribs 1.6%/不前推；prism：cone/orange/cream/brass/gold/coil/coil_ring/coil_rings/dust 共 9 件 2.0%/1.8mm）。`setupModel()` 按组合 `Box3` 中心算 `refs.speakerParts` 的 pivot，动画只缩放 mesh 的 X/Y（Z 不变）绕组合中心，位置补偿只用 `(pivot-basePos)*(1-scale)` 于 X/Y，**Z 轴绝不能加 `pivot.z*(1-scale)`**，只叠加 `pushAxis*pulse*motion.push*amp`（否则组件会往布面里退，space 右缘/中心圆会看着穿模）。`disposeModel()` 清空 `bodyBase/speakerParts/speakerMotion/vibe`。停播后包络归零、位置/缩放精确回到基准（scale=base、position=base）。`tick` 每帧还调 `syncPower()`，开关/切台自动开机时拨杆与信号柱立即响应。
 
+## 天气、昼夜与舞台联动
+
+- 面板常驻：`#weatherLab` 永远显示在左上（皮肤按钮下方），**8 个天气芯片（实时/晴/多云/阴/雾/雨/雷雨/小雪）+ 自动/白天/夜晚**；**无 `?test=true` 门槛、无 `TEST_MODE`**。默认 `实时 + 自动`；手动选择后 `state.weatherOverride` / `state.dayOverride` 覆盖 `effectiveWeather()` 与昼夜判定，切台保持，直到点回 实时/自动；覆盖不改写 `state.weather` 与 `localStorage` 天气缓存。`NightRadio.getState()` 含 `programGain/weatherOverride/dayOverride/scene`，`NightRadio.getScene()` 返回 `{kind, day, cloud, rain, snow, fog, storm, moonName, moonIllumination}`。
+- 天气 preset 与文案：`WEATHER_PRESETS` 仅保留 `live/clear/partly/overcast/fog/drizzle/storm/snow`；`drizzle`（code 61、rain 0.3）的 `label` 改为“雨”，中雨 `rain` / 大雨 `downpour` preset 已删除。`weatherOverrideEntry(preset)` 带 `label: preset.label`，`sceneMood/weatherDesc/天空 aria-label` 一律 `weather.label || getWeatherInfo(weather.code).label`；实时天气仍用 `WEATHER_CODES` 原始标签（code 63 还是“中雨”），不要用 preset 文案改写实时天气。
+- 播放音量：`app.js` 的 `PROGRAM_GAIN = 0.68`（锁台总增益，0.84→0.68，统一不逐台 trim）；扫台压低值（0.03/0.12/0.14）不动。
+- 舞台两层 canvas（都在 `#radio3d` 内）：`#stageSky`（z-index 0，背景天空/星月/太阳/云层/城市/地面/背景雨雪雾/闪电）在透明 WebGL `#radio3dCanvas`（z-index 1）之下；`#stageFx`（z-index 1，DOM 紧随 canvas 后，`pointer-events:none`）在机身之前，绘制前景雨丝/雪花/薄雾/尘埃、机顶溅水与盖过机身的前景闪电。`assets/stage.js` 按 `EASE={day:.62,cloud:.85,fog:.75,rain:.42,snow:.5,storm:.6}` 缓动，30ms 节流；背景 DPR≤1.5（≤190 万像素），前景 DPR≤1.25（≤120 万像素）；`prefers-reduced-motion` 保留缓动过渡，粒子/溅水/闪电动画静止或关闭。API `window.StageWeather = { setMood, getFlash, getState }`，`getState()` 含 `current/target/settled/accent/flash/front{rain,snow,dust,splash,flash,fx}`。
+- 机顶溅水：`Radio3D.getScreenMetrics()` 由 `refs.bodyBounds` 8 角投影出机身屏幕 AABB（viewer 坐标，`getState().screenBox` 同值）；前景层在 AABB 顶边 `[left+7%..right-7%]` 生成溅水/沿机身下滑的水珠，相机旋转缩放时跟手。雨档（`drizzle`，rain=0.3）已加强：`splashPower=clamp(rain*1.55,.14,1)`、`splashGain=clamp(rain*1.8,.55,1)`，生成速率 `splashPower*74+storm*14`，上限 40 颗，`check-stage` 断言稳定 ≥5 颗在飞。
+- 小雪机顶积雪（**已尝试并整块回滚**）：先后写过 2D 凸包白片与 3D 上表面 shell 两版，都没达到可交付的观感，2026-12-30 按用户要求全部移除。现 `front` 仅 `{rain,snow,dust,splash,flash,fx}`，无 `snowCap/roofSnow/topHull/topCloud`；小雪只保留落雪、天色、屏幕雪景，机顶不积雪。无全新方案勿重加。
+- 3D 屏幕：`assets/radio3d.js` 的 `drawNightScene`（旧 `drawNight` 已删）把 9 种天气×昼夜画进 `night_glass` 纹理，`SCREEN_EASE={day:.5,cloud:.7,fog:.65,rain:.38,snow:.45,storm:.5}`，状态在 `getState().screenMood`。
+- 3D 灯光联动：`applyAppearance()` 用 `live.mood` 调制直接光——雨/雷/阴/雾使 `keyLight` 变冷变暗、`fillLight` 冷补光增强、`rimLight` 暖轮廓减弱、`hemiLight` 偏冷；`snow` 再压冷提亮；晴天白天 `key/fill/hemi` 提亮；`dialGlow` 在夜间/阴雨略增；闪电时 `key/fill/rim/hemi` 与 `renderer.toneMappingExposure = 1.06 + flash*0.14` 同步爆亮。**`scene.environmentIntensity` 恒为 `refs.envBase = 0.68`，不随天气/闪电变化**（`check-tuning` 断言）。调色板在 `assets/radio3d.js` 的 `WEATHER_TINT`，`getState().weatherLight` 暴露 `{wet,cool,keyI,fillI,rimI,hemiI,flash,exposure}`。
+
 ## 电台、收藏与音效
 
 - `RAW_STATIONS` 25 路：国内 11 路（`cnr1`、`beijing`、`shanghai`、`foshan`、`shenzhen` + 新增 `cnr-music`、`bj-music`、`sh-donggan101`、`sh-love103`、`gd-music`、`zj-music`），国际 14 路；`initialIndex` 仍为 2（上海经典音乐广播）。刻度盘 `FREQ_START=3.45`、`FREQ_END=11.85`，`FREQ_STEP=(FREQ_END-FREQ_START)/(RAW_STATIONS.length-1)`（当前 0.35）动态计算，加台只追加 `RAW_STATIONS`，勿改回固定步长；台数变化同步 README、`index.html` meta 与 `WEATHER_KEY` 版本（当前 `v3`）。
@@ -54,6 +65,9 @@
 
 ## 命令与验证
 
+- 扫台 / 信号柱 / 预热回归：`node work/check-tuning.mjs`（golden：开机预热渐变非瞬亮、HLS 走 Web Audio `analyser` 实时电平、拖动到间隙保留旧流压低并出底噪、贴近电台淡出啸叫并预听、松手切台清除扫台音、同台松手不重载；alu：LED 皮肤预热快、下雨只保留雨景旗标无冷光；reykjavik：`NON_TAP_HOSTS` 走原生 `<audio>` + estimate 电平。截图写 `work/3d/tuning-*.png`）。
+- 天气/昼夜面板回归：`node work/check-weather-lab.mjs`（无 `?test=true` 面板也常驻、文案不含“测试”、默认实时+自动；8 天气（实时/晴/多云/阴/雾/雨/雷雨/小雪）+ 3 昼夜芯片；断言 `drizzle` 显示“雨”、无 `rain/downpour` preset、实时天气仍显示原始“中雨”；覆盖切台保持、`实时` 还原且不写缓存；`programGain 0.68`；舞台与 3D 屏同步；390×844 不溢出；截图写 `work/3d/weather-lab-*.png`）。
+- 舞台/前景/灯光回归：`node work/check-stage.mjs`（`#stageFx` 层级与点击穿透、`getScreenMetrics` 投影、雨/雪/雾/雷雨缓动中间态、前景雨/机顶溅水（雨档 ≥5 颗）/前景雪、无雪帽/无 `snowCap`、`weatherLight` 缓动与 `envIntensity` 恒 0.68、闪电同步提亮机身、reduced-motion、天气×昼夜截图 `stage-*.png` / `stage-screen-*.png`、移动端覆盖）。
 - 重建任一模型（以 `alu-2014` 为例）：
 
 ```powershell
@@ -73,9 +87,16 @@ node tools/pack-model.mjs alu-2014
 
 ## 已知坑
 
+- **全站只用一个 AudioContext**：`sharedAudioContext()` 惰性创建并复用给 `NoiseBed`、`TactileSfx`、HLS `MediaElementSource` 与 `tapAudio`。别再各建各的——曾因 3 个 AudioContext 导致 HLS 流请求延迟到 1058ms，共享后约 190ms（`check-playback` 断言 100–600ms）。`TactileSfx.ensure()` 只 unlock/恢复，不重复 `new AudioContext`。
+- **真实扫台**：`NoiseBed` 的啸叫改成随机化合成：主载波 `80 + detuneMHz*6200 Hz` + 随机漂移/随机离散停顿 `startWobble/stopWobble`（每 65–180ms 扰动一次），第二正弦做 2.2–17Hz 随机游走拍频与 `×2.37` 谐波，再叠带通气流噪声与低频噪声 FM；锁定时淡出。雨底噪 `rainGain` 目标 0.02，噪声频段 900–5200Hz（避免压过节目）。拖动时旧流不杀，`streamGainTarget` 压低（间隙 ~0.03、贴台 0.12、锁定 0.84 淡入），由淡出/淡入合成 90ms 静默切流感。2D 旋钮、3D 旋钮、键盘/点击 `animateTuneTo` 共用 `tunePreview()/tuneCommit()`；同台松手 `keepStream` 不重连不重载；`clearTuning()`/关机必须 `stopWobble()`。`getState().tune = {detuneMhz, whistleHz, whistleLevel, staticLevel, whistleDrift, whistleBeatHz}`。
+- **音频驱动信号柱**：`tapAudio`（隐藏 `<audio> crossOrigin=anonymous`）对 CORS 安全台与 HLS 走 `source→gain→analyser→destination` 实时 RMS；`NON_TAP_HOSTS = stream.utvarpsaga.is / stream0.wfmu.org` 无 CORS，只能原生 `<audio>` + 估算电平兜底（`signalMode: "estimate"`）。dB 映射 `rmsToSignal` 更新 2D `signalMeter` 与 3D `signal_bars`。3D 视觉：每皮肤 `MODELS[skin].signalColor` 专属高对比色（gothic 琥珀 `0xffb347` / golden 绿 `0x27e08a` / seafoam 橙 `0xff8a2b` / space 青 `0x35e0ff` / neon 玫红 `0xff4b9a` / clear 荧光绿 `0x9dff5a` / alu 橙红 `0xff7a1f` / prism 橙 `0xff5a1f`），`signalOn 1.8 / signalOff 0.10`，深色低金属底 + 高发光；`signal_bars` 按 5 根柱各自的顶点属性 `aBarTh`（0.18–0.78 高度档位）在片元里 `smoothstep(vBarTh-0.02, vBarTh+0.02, signalLevel)` 阶梯点亮，未亮时保留 4.5% 微光；`uBarMinY/uBarSpan` 仍按几何 y 包围盒动态计算。`getState()`：`signalLevel/signalMode/streamTapped/streamGain/streamGainTarget/tapState/tapRms/tapPaused`。
+- **雨夜冷光（已移除）**：按用户 2026-12-30 反馈整体去掉（`rainLight`、`rainMix/rainTarget`、`advanceRain/updateRainTarget`、`FEEL.rainI/rainTint` 均已删除），`applyAppearance()` 只做功率预热，`envIntensity` 恒 0.68；下雨仅保留雨景 `--rain`/`data-rain` 与雨声。`Radio3D.getState()` 不再有 `rainMix/rainTarget/rainLight`。
+- **电子管预热**：`FEEL.warmup/warmupStyle`：gothic 2.3 / golden 2.0 / seafoam 1.55 / space 1.35（tube，灯丝闪烁）、neon 0.72 / clear 0.56（crt）、alu 0.24 / prism 0.2（led）；9 秒内热机关机重开只按 0.35 倍时长，`prefers-reduced-motion` 压到 ≤0.16s。`powerLevel` 驱动 dial/night/lever/signal 自发光与 `dialGlow`；`TactileSfx.powerOn/powerOff` 按 `SKIN_SFX` 叠加 tube/crt hum。`getState()`：`powerLevel/powerElapsed/warmup/warmupStyle/dialEmissive/nightEmissive/leverEmissive`；验收脚本等待开机要等 `powerLevel` 到位而不是只等状态切换。
 - Sculta 注释只能用 `#`，`//` 是整除运算符；被裁剪/相交的辅件（如 `_ray_clip`、`_weave_clip`）先 `rect2d` 建二维轮廓，再 `extrude2d`/`intersect`；`bevel` 过宽会被边界夹紧并 WARN。
 - 模型部件命名是运行时契约：`knob_*` 全部可拾取，`knob_rose` 定指针轴心，`knob_pointer` 独立旋转，`switch_lever` 定位开关并做位移，`switch_plate/switch_well` 与 `knob_*` 共用拾取；`signal_bars`、`dial_glass`、`night_glass`、`station_plate`、`brand_plate` 缺一不可。
 - 改模型尺寸后同步改 `MODELS[skin]`：`brandAspect/stationAspect` 与亮度/材质。几何基线（2026-12-30 审计修复）：neon 右下三条彩条必须左移到 `x=0.266/0.298/0.330`，否则超右边界约 4mm；clear 的 `POWER/SIGNAL` 文字下移到 `y=-0.0933`，否则被 `front_panel`（`y=-0.092..-0.085`）整块埋住；gothic `POWER/SIGNAL` 文字在 `x=0.154/0.194`、字高 `0.0058`，再宽会贴旋钮；seafoam 旋钮组整体下移到 `z=0.236`、space 到 `z=0.199`、prism 到 `z=0.080`，避免与刻度盘/观测窗挤压；alu `power_text x=0.2075` 且 `power_text/signal_text` 用 `ink` 材质。`golden` 的 `station_plate` 与 `night_bezel` 约 6mm 层叠是原设计。
+- 信号柱几何基线（2026-12-30 穿模/越界修复）：gothic 开关板整体左移、宽 0.036→0.030（中心 x 0.163→0.158，螺丝 0.1475/0.1685），`_b1` 不再压开关板；golden 五柱整体上移 5mm（`_b1/_b5` 中心 0.057、中心柱 0.062），避开 `fascia_screws`；space 五柱右移上移到 x 0.303–0.323、z 0.0715 起（原 0.313–0.333、0.0595 起），落在 `front_panel` 平面内；clear 五柱与 `signal_text` 左移（柱 x 0.321–0.345、文字 0.333）并上移 3mm，避开 `front_panel` 右上圆角；neon 五柱与 `signal_text` 左移（柱 x 0.315–0.339、文字 0.327）并上移 4mm，避开 `right_panel` 圆角；alu/seafoam/prism 未动。动信号柱前后必须跑 `audit-models` + 开机特写目视（脚本思路：按 `locate().signal` 裁剪 300×210 ×3 截图）。
+- 信号柱审计规则：`signal_bars` 四角必须全部落在 `SIGNAL_MOUNTS[skin]` 三角形轮廓内（gothic→`panel_dark`、golden→`fascia_cream`、seafoam/space/clear→`front_panel`、neon→`right_panel`、alu→`cabinet`、prism→`front_pcb`），高出安装面 ≥0.8mm；与 `switch_*` 净距 ≥2mm，与 `SIGNAL_COLLIDER`（`screw|rivet|stud|^power_led|^led_bezel`）净距 ≥1.5mm，碰撞必须**逐个三角面**算（`fascia_screws` 这类多颗螺丝合并网格用整体包围盒会误报）。
 - 刻度玻璃必须哑光丝印质感：`dial_glass` 用 `dialPbr [0.03, 0.62~0.66]`、`dialEnv 0.08~0.10`；seafoam 浅奶油刻度另压暗（`dialTint [0.04,0.04,0.035]`、`dialEmissive 0.95`、`dialPbr [0,0.96]`、`dialEnv 0.10`）。`metalness` 或 `dialEnv` 调高、`roughness` 调低都会让主光 + 室内环境贴图在刻度盘上打出大块高光带洗掉数字。`night_glass` 保持 `metalness 0.08 / roughness 0.36 / envMapIntensity 0.32` 的轻微玻璃感即可。
 - 其它配色/版式细节：prism 电台条已缩小上移避开旋钮；alu 电台铭条为 0.238×0.028、`stationAspect 8.5`、深字 `#1e2124`、`stationPbr [0.38,0.42]`，再缩会看不清且与 POWER 视觉相撞；golden 铭条 `stationAspect 7.07`、`brandAspect 4.58`。
 - 木纹 UV 盒式范围必须落在同一贴图周期（当前 `offset=(0.5,0.3)` 配 RepeatWrapping），否则侧面接缝；别改回镜像平铺。
@@ -93,5 +114,6 @@ node tools/pack-model.mjs alu-2014
 
 ## 待办
 
-- 可选：3D 场景接入雨夜冷光联动；镜头进入动画与更细的材质微调（不阻塞当前 8 套交付）。
+- 可选：镜头进入动画与更细的材质微调（不阻塞当前 8 套交付）。
+- 可选：雨夜冷光专项（本次只做直接光调制+闪电同步，`envIntensity` 保持 0.68）。
 - npm 自动发包（2FA/邮件验证码流程繁琐）暂缓，当前继续使用仓库内嵌 `assets/models/*.glb.js` 与本地静态部署。

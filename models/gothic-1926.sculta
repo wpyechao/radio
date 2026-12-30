@@ -188,24 +188,24 @@ knob_pointer = box(0.036, 0.004, 0.0052) | move(0.046, -0.1515, 0.150)
   | group("gothic/knob")
 
 # 电源开关
-switch_plate = slab(0.036, 0.052, 0.006, 0.163, 0.132, -0.114, -0.108, segs=6)
+switch_plate = slab(0.030, 0.052, 0.006, 0.158, 0.132, -0.114, -0.108, segs=6)
   | mat("switch_plate_brass", color=brass, metallic=0.92, roughness=0.3)
   | group("gothic/controls")
 
-switch_well = slab(0.020, 0.034, 0.004, 0.163, 0.132, -0.118, -0.112, segs=6)
+switch_well = slab(0.018, 0.034, 0.004, 0.158, 0.132, -0.118, -0.112, segs=6)
   | mat("switch_well", color=void_dark, metallic=0.2, roughness=0.72)
   | group("gothic/controls")
 
-switch_lever = box(0.010, 0.010, 0.018) | move(0.163, -0.124, 0.132)
+switch_lever = box(0.010, 0.010, 0.018) | move(0.158, -0.124, 0.132)
   | mat("switch_lever_brass", color=brass_bright, metallic=1.0, roughness=0.24)
   | group("gothic/controls")
 
-switch_screws = [stud(0.0018, 0.150, -0.1146, 0.111), stud(0.0018, 0.176, -0.1146, 0.111),
-  stud(0.0018, 0.150, -0.1146, 0.153), stud(0.0018, 0.176, -0.1146, 0.153)]
+switch_screws = [stud(0.0018, 0.1475, -0.1146, 0.111), stud(0.0018, 0.1685, -0.1146, 0.111),
+  stud(0.0018, 0.1475, -0.1146, 0.153), stud(0.0018, 0.1685, -0.1146, 0.153)]
   | mat("switch_plate_brass", color=brass, metallic=0.92, roughness=0.3)
   | group("gothic/controls")
 
-power_text = text3d("POWER", height=0.0058, depth=0.0010) | rot(90, 0, 0) | move(0.154, -0.1118, 0.170)
+power_text = text3d("POWER", height=0.0058, depth=0.0010) | rot(90, 0, 0) | move(0.149, -0.1118, 0.170)
   | mat("ink_gold", color=(0.78, 0.64, 0.36), metallic=0.3, roughness=0.55)
   | group("gothic/controls")
 

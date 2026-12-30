@@ -3812,7 +3812,7 @@ html[data-view="3d"] .page {
   width: 100vw;
   height: 100dvh;
   isolation: isolate;
-  background: linear-gradient(180deg, rgba(8, 5, 3, 0.14), rgba(4, 2, 1, 0.46));
+  background: #0b0806;
 }
 
 .radio3d:fullscreen {
@@ -3856,6 +3856,26 @@ html[data-view="3d"] .radio3d {
 
 .radio3d.is-ready .radio3d-canvas {
   opacity: 1;
+}
+
+.stage-sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.stage-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .radio3d.is-grabbing .radio3d-canvas {

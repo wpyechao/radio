@@ -113,7 +113,7 @@ const MODELS = {
   gothic: {
     skin: "gothic", file: "gothic-1926", global: "__RADIO_GLB_GOTHIC_1926__",
     label: "1926 黑檀教堂", loading: "正在装配 1926 黑檀教堂…",
-    leverTravel: 0.005, leverOn: 0.62, leverOff: 0.10, signalOn: 1.05, signalOff: 0.16,
+    leverTravel: 0.005, leverOn: 0.62, leverOff: 0.10, signalOn: 1.8, signalOff: 0.10, signalColor: 0xffb347,
     brandAspect: 5.29, stationAspect: 5.17,
     brand: PLATE.gothic, station: PLATE.gothic,
     brandPbr: [0.45, 0.42], stationPbr: [0.45, 0.42],
@@ -140,7 +140,7 @@ const MODELS = {
     label: "1938 黄金年代", loading: "正在装配 1938 胡桃木柜…",
     wood: true,
     leverTravel: 0.0065, leverEmissive: [1, 0.56, 0.22], leverOn: 0.55, leverOff: 0,
-    signalOn: 1.10, signalOff: 0.16,
+    signalOn: 1.8, signalOff: 0.10, signalColor: 0x27e08a,
     brandAspect: 4.58, stationAspect: 7.07,
     brand: PLATE.golden, station: PLATE.golden,
     brandPbr: [0.82, 0.30], stationPbr: [0.72, 0.34],
@@ -165,7 +165,7 @@ const MODELS = {
   seafoam: {
     skin: "seafoam", file: "seafoam-1958", global: "__RADIO_GLB_SEAFOAM_1958__",
     label: "1958 海沫提箱", loading: "正在装配 1958 海沫提箱…",
-    leverTravel: 0.010, leverOn: 0.70, leverOff: 0.16, signalOn: 1.05, signalOff: 0.16,
+    leverTravel: 0.010, leverOn: 0.70, leverOff: 0.16, signalOn: 1.8, signalOff: 0.10, signalColor: 0xff8a2b,
     brandAspect: 5.00, stationAspect: 5.72,
     brand: PLATE.seafoam, station: PLATE.seafoam,
     brandPbr: [0.75, 0.30], stationPbr: [0.30, 0.50],
@@ -190,7 +190,7 @@ const MODELS = {
   space: {
     skin: "space", file: "space-1968", global: "__RADIO_GLB_SPACE_1968__",
     label: "1968 银橙太空", loading: "正在装配 1968 银橙太空舱…",
-    leverTravel: 0.008, leverOn: 0.72, leverOff: 0.14, signalOn: 1.05, signalOff: 0.15,
+    leverTravel: 0.008, leverOn: 0.72, leverOff: 0.14, signalOn: 1.8, signalOff: 0.10, signalColor: 0x35e0ff,
     brandAspect: 5.77, stationAspect: 9.83,
     brand: PLATE.space, station: PLATE.space,
     brandPbr: [0.60, 0.30], stationPbr: [0.65, 0.34],
@@ -215,7 +215,7 @@ const MODELS = {
   neon: {
     skin: "neon", file: "neon-1984", global: "__RADIO_GLB_NEON_1984__",
     label: "1984 霓虹收录机", loading: "正在装配 1984 霓虹收录机…",
-    leverTravel: 0.010, leverOn: 0.78, leverOff: 0.16, signalOn: 1.05, signalOff: 0.15,
+    leverTravel: 0.010, leverOn: 0.78, leverOff: 0.16, signalOn: 1.8, signalOff: 0.10, signalColor: 0xff4b9a,
     brandAspect: 5.62, stationAspect: 7.13,
     brand: PLATE.neonBrand, station: PLATE.neonStation,
     brandPbr: [0.45, 0.35], stationPbr: [0.40, 0.38],
@@ -240,7 +240,7 @@ const MODELS = {
   clear: {
     skin: "clear", file: "clear-1996", global: "__RADIO_GLB_CLEAR_1996__",
     label: "1996 烟灰组合音响", loading: "正在装配 1996 烟灰组合音响…",
-    leverTravel: 0.010, leverOn: 0.66, leverOff: 0.12, signalOn: 1.05, signalOff: 0.14,
+    leverTravel: 0.010, leverOn: 0.66, leverOff: 0.12, signalOn: 1.8, signalOff: 0.10, signalColor: 0x9dff5a,
     brandAspect: 6.84, stationAspect: 8.56,
     brand: PLATE.clear, station: PLATE.clear,
     brandPbr: [0.78, 0.28], stationPbr: [0.65, 0.34],
@@ -265,7 +265,7 @@ const MODELS = {
   alu: {
     skin: "alu", file: "alu-2014", global: "__RADIO_GLB_ALU_2014__",
     label: "2014 极简铝白", loading: "正在装配 2014 极简铝白…",
-    leverTravel: 0.008, leverOn: 0.34, leverOff: 0.04, signalOn: 1.05, signalOff: 0.16,
+    leverTravel: 0.008, leverOn: 0.34, leverOff: 0.04, signalOn: 1.8, signalOff: 0.10, signalColor: 0xff7a1f,
     brandAspect: 6.59, stationAspect: 8.5,
     brand: PLATE.alu, station: PLATE.alu,
     brandPbr: [0.30, 0.46], stationPbr: [0.38, 0.42],
@@ -290,7 +290,7 @@ const MODELS = {
   prism: {
     skin: "prism", file: "prism-2024", global: "__RADIO_GLB_PRISM_2024__",
     label: "2024 透明机械", loading: "正在装配 2024 透明机械…",
-    leverTravel: 0.008, leverOn: 0.78, leverOff: 0.16, signalOn: 1.05, signalOff: 0.15,
+    leverTravel: 0.008, leverOn: 0.78, leverOff: 0.16, signalOn: 1.8, signalOff: 0.10, signalColor: 0xff5a1f,
     brandAspect: 5.18, stationAspect: 12.33,
     brand: PLATE.prismBrand, station: PLATE.prismStation,
     brandPbr: [0.35, 0.36], stationPbr: [0.40, 0.40],
@@ -312,6 +312,18 @@ const MODELS = {
       border: "rgba(0,0,0,0.58)", titleLeft: "SHORTWAVE", titleRight: "WORLD SERVICE", matrix: 0.055
     }
   }
+};
+
+// Per-era power-on feel
+const FEEL = {
+  gothic: { warmup: 2.3, warmupStyle: "tube" },
+  golden: { warmup: 2.0, warmupStyle: "tube" },
+  seafoam: { warmup: 1.55, warmupStyle: "tube" },
+  space: { warmup: 1.35, warmupStyle: "tube" },
+  neon: { warmup: 0.72, warmupStyle: "crt" },
+  clear: { warmup: 0.56, warmupStyle: "crt" },
+  alu: { warmup: 0.24, warmupStyle: "led" },
+  prism: { warmup: 0.2, warmupStyle: "led" }
 };
 
 const modelScripts = new Map();
@@ -675,83 +687,140 @@ function moonPhase(name) {
   return { f: 0.78, waxing: true };
 }
 
-function drawNight(g, live, moonCache) {
+const SCREEN_FIELDS = ["day", "cloud", "rain", "snow", "fog", "storm"];
+const SCREEN_EASE = { day: 0.5, cloud: 0.7, fog: 0.65, rain: 0.38, snow: 0.45, storm: 0.5 };
+const SCREEN_EPS = 0.004;
+// 直接光随天气/昼夜调制（环境贴图强度 envIntensity 保持 0.68 不动）
+const WEATHER_TINT = {
+  keyWet: 0x9db9de,
+  keyStorm: 0x7f9bd0,
+  keySnow: 0xe2ecff,
+  fillWet: 0x86b2ea,
+  fillSnow: 0xb9d2f4,
+  rimWet: 0x8ea8c8,
+  rimSnow: 0xc4d6ee,
+  hemiWet: 0x9db4d4,
+  hemiSnow: 0xbccfe6
+};
+
+function nightRgb(hex) {
+  const raw = hex.replace("#", "");
+  const value = raw.length === 3 ? raw.split("").map((ch) => ch + ch).join("") : raw;
+  return [parseInt(value.slice(0, 2), 16), parseInt(value.slice(2, 4), 16), parseInt(value.slice(4, 6), 16)];
+}
+
+function nightMix(a, b, t) {
+  const k = clamp(t, 0, 1);
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+
+function nightCss(color, alpha = 1) {
+  return `rgba(${Math.round(color[0])}, ${Math.round(color[1])}, ${Math.round(color[2])}, ${clamp(alpha, 0, 1).toFixed(3)})`;
+}
+
+const SCREEN_SKY = {
+  dry: { night: ["#09111e", "#18243b", "#303b55"], day: ["#2f587d", "#6d95b4", "#d8b48c"] },
+  rain: { night: ["#050b13", "#0e1a26", "#1d2b39"], day: ["#2a3b4a", "#4a5f70", "#7e8d98"] },
+  snow: { night: ["#0b1424", "#1a2940", "#3c4b64"], day: ["#4f6c89", "#8ba3b9", "#d6dfe7"] },
+  fog: { night: ["#0f151e", "#1f2833", "#3d4752"], day: ["#4d5c69", "#7d8b96", "#bcc6cd"] },
+  storm: { night: ["#04070d", "#0a111a", "#151e29"], day: ["#141f2b", "#243444", "#3d4d5b"] }
+};
+Object.keys(SCREEN_SKY).forEach((key) => {
+  for (const mode of ["night", "day"]) SCREEN_SKY[key][mode] = SCREEN_SKY[key][mode].map(nightRgb);
+});
+
+function screenNotice(kind) {
+  if (kind === "storm") return "当地雷雨";
+  if (kind === "downpour") return "当地大雨";
+  if (kind === "rain" || kind === "drizzle") return "当地正在下雨";
+  if (kind === "snow") return "当地正在下雪";
+  if (kind === "fog") return "当地有雾";
+  return "";
+}
+
+function drawNightScene(g, data, moonCache, mood, time, kind) {
   const W = 640;
   const H = 448;
-  const random = seeded(live.day ? 410 : 271);
+  const m = mood || { day: 0, cloud: 0.08, rain: 0, snow: 0, fog: 0, storm: 0 };
+  const t = time || 0;
+  const day = clamp(m.day, 0, 1);
+  const cloud = clamp(m.cloud, 0, 1);
+  const rain = clamp(m.rain, 0, 1);
+  const snow = clamp(m.snow, 0, 1);
+  const fog = clamp(m.fog, 0, 1);
+  const storm = clamp(m.storm, 0, 1);
+  const random = seeded(271);
   g.clearRect(0, 0, W, H);
+
+  const stops = (name) => SCREEN_SKY[name].night.map((color, index) => nightMix(color, SCREEN_SKY[name].day[index], day));
+  let skyCols = stops("dry");
+  const toward = (name, amount) => {
+    if (amount <= 0.001) return;
+    const palette = stops(name);
+    skyCols = skyCols.map((color, index) => nightMix(color, palette[index], amount));
+  };
+  toward("rain", clamp((cloud - 0.1) / 0.8, 0, 1) * 0.68);
+  toward("rain", clamp(rain * 0.9, 0, 1) * 0.6);
+  toward("storm", clamp(storm, 0, 1));
+  toward("snow", clamp(snow / 0.62, 0, 1));
+  toward("fog", clamp((fog / 0.92) * 0.85, 0, 1));
   const sky = g.createLinearGradient(0, 0, 0, H);
-  if (live.rain) {
-    sky.addColorStop(0, "#08131f");
-    sky.addColorStop(0.56, "#172a3d");
-    sky.addColorStop(1, "#2b3d4f");
-  } else if (live.day) {
-    sky.addColorStop(0, "#111b2d");
-    sky.addColorStop(0.56, "#243149");
-    sky.addColorStop(1, "#3f4557");
-  } else {
-    sky.addColorStop(0, "#09111e");
-    sky.addColorStop(0.56, "#18243b");
-    sky.addColorStop(1, "#303b55");
-  }
+  sky.addColorStop(0, nightCss(skyCols[0]));
+  sky.addColorStop(0.56, nightCss(skyCols[1]));
+  sky.addColorStop(1, nightCss(skyCols[2]));
   g.fillStyle = sky;
   g.fillRect(0, 0, W, H);
 
+  const starVis = clamp((1 - day) * (1 - cloud * 0.9) * (1 - fog * 0.55), 0, 1);
   for (let i = 0; i < 110; i += 1) {
     const x = random() * W;
-    const y = random() * H * 0.72;
+    const y = random() * H * 0.62;
     const r = 0.5 + random() * 1.3;
-    const starAlpha = (0.18 + random() * 0.55) * (live.rain ? 0.4 : 1) * (live.day ? 0.55 : 1);
-    g.fillStyle = `rgba(244, 236, 214, ${starAlpha})`;
+    const baseAlpha = 0.2 + random() * 0.58;
+    const tw = 0.75 + 0.25 * Math.sin(t * (0.7 + random() * 1.6) + i * 1.7);
+    const alpha = baseAlpha * starVis * tw;
+    if (alpha < 0.02) continue;
+    g.fillStyle = nightCss([244, 236, 214], alpha);
     g.beginPath();
     g.arc(x, y, r, 0, Math.PI * 2);
     g.fill();
   }
 
-  for (let i = 0; i < 10; i += 1) {
-    const cx = random() * W;
-    const cy = 30 + random() * 150;
-    const rx = 70 + random() * 150;
-    const ry = 5 + random() * 9;
-    const cloud = g.createRadialGradient(cx, cy, 1, cx, cy, rx);
-    cloud.addColorStop(0, live.rain ? "rgba(124,156,188,0.16)" : "rgba(128,150,192,0.11)");
-    cloud.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = cloud;
+  const mx = 448;
+  const my = 126;
+  const sunVis = clamp(day * (1 - cloud * 0.72) * (1 - fog * 0.6) * (1 - storm * 0.6), 0, 1);
+  if (sunVis > 0.02) {
+    const sr = 46;
+    const halo = g.createRadialGradient(mx, my, sr * 0.3, mx, my, sr * 3.4);
+    halo.addColorStop(0, nightCss([255, 242, 206], 0.5 * sunVis));
+    halo.addColorStop(0.4, nightCss([255, 212, 146], 0.2 * sunVis));
+    halo.addColorStop(1, nightCss([255, 196, 130], 0));
+    g.fillStyle = halo;
+    g.fillRect(mx - sr * 3.5, my - sr * 3.5, sr * 7, sr * 7);
+    const disc = g.createRadialGradient(mx - 12, my - 12, 4, mx, my, sr);
+    disc.addColorStop(0, nightCss([255, 252, 236], sunVis));
+    disc.addColorStop(0.68, nightCss([255, 226, 166], sunVis));
+    disc.addColorStop(1, nightCss([250, 190, 118], sunVis * 0.95));
+    g.fillStyle = disc;
     g.beginPath();
-    g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    g.arc(mx, my, sr, 0, Math.PI * 2);
     g.fill();
   }
 
-  const horizon = g.createLinearGradient(0, H * 0.46, 0, H * 0.84);
-  if (live.rain) {
-    horizon.addColorStop(0, "rgba(120,146,176,0)");
-    horizon.addColorStop(1, "rgba(120,146,176,0.16)");
-  } else if (live.day) {
-    horizon.addColorStop(0, "rgba(196,150,128,0)");
-    horizon.addColorStop(1, "rgba(206,156,126,0.16)");
-  } else {
-    horizon.addColorStop(0, "rgba(232,150,92,0)");
-    horizon.addColorStop(1, "rgba(232,150,92,0.2)");
-  }
-  g.fillStyle = horizon;
-  g.fillRect(0, H * 0.46, W, H * 0.4);
-
-  {
-    const mx = 448;
-    const my = 126;
+  const moonVis = clamp((1 - day) * (1 - cloud * 0.84) * (1 - fog * 0.55) * (1 - storm * 0.55), 0, 1);
+  if (moonVis > 0.02) {
     const mr = 58;
+    g.save();
+    g.globalAlpha = moonVis;
     const halo = g.createRadialGradient(mx, my, mr * 0.6, mx, my, mr * 3.2);
-    halo.addColorStop(0, `rgba(255, 238, 204, ${live.day ? 0.18 : 0.28})`);
+    halo.addColorStop(0, "rgba(255, 238, 204, 0.28)");
     halo.addColorStop(0.45, "rgba(220, 220, 220, 0.08)");
     halo.addColorStop(1, "rgba(180, 200, 255, 0)");
     g.fillStyle = halo;
     g.fillRect(mx - mr * 3.4, my - mr * 3.4, mr * 6.8, mr * 6.8);
-
-    const phase = moonPhase(live.moonName);
+    const phase = moonPhase(data.moonName);
     const size = 160;
-    if (!moonCache.night) {
-      moonCache.night = makeCanvas(size, size);
-    }
+    if (!moonCache.night) moonCache.night = makeCanvas(size, size);
     const mg = moonCache.night.getContext("2d");
     mg.clearRect(0, 0, size, size);
     const lit = mg.createRadialGradient(64, 62, 6, 80, 80, mr);
@@ -775,9 +844,9 @@ function drawNight(g, live, moonCache) {
       mg.fill();
     }
     const limb = mg.createRadialGradient(68, 68, 8, 80, 80, mr);
-    limb.addColorStop(0, "rgba(255,252,238,0.18)");
-    limb.addColorStop(0.72, "rgba(255,246,224,0)");
-    limb.addColorStop(1, "rgba(60,54,44,0.26)");
+    limb.addColorStop(0, "rgba(255, 252, 238, 0.18)");
+    limb.addColorStop(0.72, "rgba(255, 246, 224, 0)");
+    limb.addColorStop(1, "rgba(60, 54, 44, 0.26)");
     mg.fillStyle = limb;
     mg.beginPath();
     mg.arc(80, 80, mr, 0, Math.PI * 2);
@@ -791,10 +860,50 @@ function drawNight(g, live, moonCache) {
       mg.globalCompositeOperation = "source-over";
     }
     g.drawImage(moonCache.night, mx - 80, my - 80);
+    g.restore();
+  }
+
+  const horizon = g.createLinearGradient(0, H * 0.44, 0, H * 0.84);
+  const glowCol = nightMix([232, 150, 92], [255, 196, 138], day);
+  const glowA = (0.2 - day * 0.06) * (1 - cloud * 0.5) * (1 - fog * 0.55);
+  horizon.addColorStop(0, nightCss(glowCol, 0));
+  horizon.addColorStop(1, nightCss(glowCol, Math.max(0.03, glowA)));
+  g.fillStyle = horizon;
+  g.fillRect(0, H * 0.44, W, H * 0.4);
+
+  const cloudVis = clamp((cloud - 0.04) / 0.94, 0, 1);
+  const cloudInk = nightMix([128, 150, 192], [244, 242, 236], day * 0.78);
+  const cloudDarkInk = nightMix([42, 54, 76], [94, 106, 118], day * 0.6);
+  for (let i = 0; i < 12; i += 1) {
+    const cx = random() * W;
+    const cy = 22 + random() * 150;
+    const rx = 60 + random() * 120;
+    const ry = 5 + random() * 9;
+    const drift = Math.sin(t * 0.22 + i * 1.7) * 14 + t * 3.2;
+    const x = ((cx + drift) % (W + rx * 2) + rx * 2) % (W + rx * 2) - rx;
+    const alpha = cloudVis * (0.12 + 0.12 * cloudVis);
+    if (alpha <= 0.005) continue;
+    const puff = g.createRadialGradient(x, cy, 1, x, cy, rx);
+    puff.addColorStop(0, nightCss(cloudInk, alpha));
+    puff.addColorStop(0.6, nightCss(cloudInk, alpha * 0.5));
+    puff.addColorStop(1, nightCss(cloudInk, 0));
+    g.fillStyle = puff;
+    g.beginPath();
+    g.ellipse(x, cy, rx, ry + cloud * 4, 0, 0, Math.PI * 2);
+    g.fill();
+    if (cloud > 0.25) {
+      const under = g.createRadialGradient(x, cy + 4, 1, x, cy + 4, rx * 0.8);
+      under.addColorStop(0, nightCss(cloudDarkInk, alpha * 1.15 * cloud));
+      under.addColorStop(1, nightCss(cloudDarkInk, 0));
+      g.fillStyle = under;
+      g.beginPath();
+      g.ellipse(x, cy + 4, rx * 0.8, (ry + 4) * 0.85, 0, 0, Math.PI * 2);
+      g.fill();
+    }
   }
 
   // 远处天际线
-  g.fillStyle = live.rain ? "rgba(10, 22, 34, 0.9)" : "rgba(11, 18, 32, 0.9)";
+  g.fillStyle = nightCss(nightMix([10, 22, 34], [84, 106, 128], day * 0.7), 0.9);
   let bx = -10;
   while (bx < W) {
     const bw = 18 + random() * 46;
@@ -806,12 +915,14 @@ function drawNight(g, live, moonCache) {
     bx += bw + 2;
   }
   // 近处楼群与零星窗灯
-  g.fillStyle = "#060b13";
+  const nearInk = nightMix([6, 11, 19], [30, 46, 62], day * 0.8);
+  const windowVis = clamp((1 - day * 0.9) * (1 - fog * 0.65) * (1 - cloud * 0.25), 0, 1);
   bx = -8;
   while (bx < W) {
     const bw = 30 + random() * 58;
     const bh = 30 + random() * 68;
     const top = 356 - bh;
+    g.fillStyle = nightCss(nearInk, 1);
     g.fillRect(bx, top, bw, bh + 8);
     if (random() > 0.6) {
       const tx = bx + bw * (0.2 + random() * 0.6);
@@ -821,49 +932,141 @@ function drawNight(g, live, moonCache) {
     if (random() > 0.42) {
       const cols = Math.max(1, Math.floor(bw / 12));
       const rows = Math.max(1, Math.floor(bh / 15));
-      g.shadowColor = "rgba(255,186,96,0.75)";
-      g.shadowBlur = 5;
-      for (let c = 0; c < cols; c += 1) {
-        for (let r = 0; r < rows; r += 1) {
-          if (random() > 0.68) {
-            const warm = random() > 0.16;
-            g.fillStyle = warm
-              ? `rgba(248, 196, 112, ${0.32 + random() * 0.45})`
-              : `rgba(170, 208, 232, ${0.28 + random() * 0.35})`;
-            g.fillRect(bx + 6 + c * 11, top + 7 + r * 14, 3.2, 4.2);
+      if (windowVis > 0.04) {
+        g.shadowColor = `rgba(255, 186, 96, ${(0.75 * windowVis).toFixed(3)})`;
+        g.shadowBlur = 5;
+        for (let c = 0; c < cols; c += 1) {
+          for (let r = 0; r < rows; r += 1) {
+            if (random() > 0.68) {
+              const warm = random() > 0.16;
+              const alphaRand = random();
+              g.fillStyle = warm
+                ? nightCss([248, 196, 112], (0.32 + alphaRand * 0.45) * windowVis)
+                : nightCss([170, 208, 232], (0.28 + alphaRand * 0.35) * windowVis);
+              g.fillRect(bx + 6 + c * 11, top + 7 + r * 14, 3.2, 4.2);
+            }
+          }
+        }
+        g.shadowBlur = 0;
+        g.shadowColor = "rgba(0, 0, 0, 0)";
+      } else {
+        for (let c = 0; c < cols; c += 1) {
+          for (let r = 0; r < rows; r += 1) {
+            if (random() > 0.68) {
+              random();
+              random();
+            }
           }
         }
       }
-      g.shadowBlur = 0;
-      g.shadowColor = "rgba(0,0,0,0)";
-      g.fillStyle = "#060b13";
+      g.fillStyle = nightCss(nearInk, 1);
+    }
+    if (snow > 0.02) {
+      g.fillStyle = nightCss([232, 240, 248], clamp(snow * 1.15, 0, 0.82) * (0.7 + 0.3 * (1 - day)));
+      g.fillRect(bx, top, bw, 1.8 + snow * 1.6);
     }
     bx += bw + 3 + random() * 8;
   }
 
-  if (live.rain) {
-    g.strokeStyle = "rgba(150, 196, 232, 0.28)";
-    g.lineWidth = 1;
-    for (let i = 0; i < 75; i += 1) {
-      const x = random() * (W + 80);
-      const y = random() * H * 0.8;
-      const len = 12 + random() * 26;
+  if (snow > 0.02) {
+    const wash = g.createLinearGradient(0, H * 0.7, 0, H);
+    wash.addColorStop(0, nightCss([222, 232, 242], 0.28 * clamp(snow / 0.62, 0, 1)));
+    wash.addColorStop(1, nightCss([222, 232, 242], 0));
+    g.fillStyle = wash;
+    g.fillRect(0, H * 0.7, W, H * 0.3);
+  }
+
+  if (fog > 0.02) {
+    const fAmt = clamp(fog / 0.92, 0, 1);
+    const fogCol = nightMix([140, 156, 172], [230, 235, 238], day);
+    const veil = g.createLinearGradient(0, H * 0.3, 0, H * 0.88);
+    veil.addColorStop(0, nightCss(fogCol, 0.05 * fAmt));
+    veil.addColorStop(0.55, nightCss(fogCol, 0.26 * fAmt));
+    veil.addColorStop(1, nightCss(fogCol, 0.1 * fAmt));
+    g.fillStyle = veil;
+    g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 3; i += 1) {
+      const fy = 286 + i * 24;
+      const drift = Math.sin(t * (0.2 + i * 0.05) + i * 2.1) * 22;
+      const band = g.createRadialGradient(W * 0.5 + drift, fy, 30, W * 0.5 + drift, fy, 320);
+      band.addColorStop(0, nightCss(fogCol, (0.22 - i * 0.04) * fAmt));
+      band.addColorStop(1, nightCss(fogCol, 0));
+      g.fillStyle = band;
       g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x - len * 0.42, y + len);
+      g.ellipse(W * 0.5 + drift, fy, 330, 26 + i * 6, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+
+  if (rain > 0.02) {
+    const count = Math.round(rain * 78);
+    g.lineCap = "round";
+    for (let i = 0; i < 78; i += 1) {
+      const sx = random() * (W + 90);
+      const sy = random() * H * 0.86;
+      const len = 12 + random() * 28;
+      const sp = 0.75 + random() * 0.6;
+      if (i >= count) continue;
+      const tail = clamp(count - i, 0, 1);
+      const y = ((sy + t * 128 * sp) % (H * 0.9)) - 10;
+      g.globalAlpha = clamp((0.2 + rain * 0.28 + storm * 0.12) * tail, 0, 1);
+      g.strokeStyle = nightCss(nightMix([150, 196, 232], [204, 226, 246], storm * 0.5), 1);
+      g.lineWidth = 0.9 + sp * 0.5;
+      g.beginPath();
+      g.moveTo(sx, y);
+      g.lineTo(sx - len * (0.3 + storm * 0.25), y + len);
       g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+
+  if (snow > 0.02) {
+    const count = Math.round(clamp(snow / 0.62, 0, 1) * 64);
+    for (let i = 0; i < 64; i += 1) {
+      const fx = random() * W;
+      const fy = random() * H * 0.92;
+      const r = 0.9 + random() * 1.7;
+      const sp = 0.6 + random() * 0.7;
+      const sway = Math.sin(t * (0.5 + sp * 0.5) + i * 1.3) * 8;
+      if (i >= count) continue;
+      const tail = clamp(count - i, 0, 1);
+      const y = ((fy + t * 26 * sp) % (H * 0.96)) - 8;
+      g.globalAlpha = clamp((0.5 + r * 0.16) * tail * clamp(snow / 0.4, 0.4, 1), 0, 0.92);
+      g.fillStyle = "rgb(244, 249, 255)";
+      g.beginPath();
+      g.arc(fx + sway, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+
+  if (storm > 0.05 && t > 0) {
+    const period = 4.8;
+    const slot = Math.floor(t / period);
+    const local = t - slot * period;
+    const raw = Math.sin(slot * 78.233 + 1.7) * 43758.5453;
+    const seed = raw - Math.floor(raw);
+    const d = local - (0.7 + seed * 2.0);
+    let flash = 0;
+    if (d > -0.35 && d < 0.95) {
+      flash = Math.exp(-((d / 0.06) ** 2)) + 0.62 * Math.exp(-(((d - 0.14) / 0.085) ** 2)) + 0.3 * Math.exp(-(((d - 0.31) / 0.07) ** 2));
+      flash = Math.min(1, flash) * (0.6 + 0.4 * seed);
+    }
+    if (flash > 0.012) {
+      g.fillStyle = nightCss([206, 226, 255], 0.32 * flash * storm);
+      g.fillRect(0, 0, W, H);
     }
   }
 
   const fade = g.createLinearGradient(0, H * 0.58, 0, H);
   fade.addColorStop(0, "rgba(4, 7, 12, 0)");
-  fade.addColorStop(1, "rgba(4, 7, 12, 0.7)");
+  fade.addColorStop(1, `rgba(4, 7, 12, ${(0.7 - day * 0.26).toFixed(3)})`);
   g.fillStyle = fade;
   g.fillRect(0, H * 0.58, W, H * 0.42);
 
   const vignette = g.createRadialGradient(W * 0.5, H * 0.46, H * 0.34, W * 0.5, H * 0.5, H * 0.84);
   vignette.addColorStop(0, "rgba(0,0,0,0)");
-  vignette.addColorStop(1, "rgba(0,0,0,0.4)");
+  vignette.addColorStop(1, `rgba(0,0,0,${(0.4 - day * 0.1).toFixed(3)})`);
   g.fillStyle = vignette;
   g.fillRect(0, 0, W, H);
 
@@ -874,31 +1077,33 @@ function drawNight(g, live, moonCache) {
   g.fillStyle = "#f6efe0";
   g.font = `700 32px ${SERIF}`;
   g.textAlign = "left";
-  g.fillText(live.city, 26, 48);
+  g.fillText(data.city, 26, 48);
 
-  if (live.rain) {
+  const notice = screenNotice(kind);
+  if (notice) {
     g.textAlign = "right";
     g.font = `600 15px ${SERIF}`;
-    g.fillStyle = "rgba(168, 218, 255, 0.92)";
-    g.fillText("当地正在下雨", 616, 38);
+    const noticeCol = kind === "snow" ? [232, 242, 255] : kind === "fog" ? [226, 232, 238] : kind === "storm" ? [206, 220, 255] : [168, 218, 255];
+    g.fillStyle = nightCss(noticeCol, 0.92);
+    g.fillText(notice, 616, 38);
   }
 
   g.textAlign = "left";
   g.shadowBlur = 6;
   g.font = `600 15px ${SERIF}`;
-  g.fillStyle = "rgba(245, 235, 215, 0.82)";
-  g.fillText(live.period, 26, 380);
+  g.fillStyle = "rgba(245, 235, 215, 0.86)";
+  g.fillText(data.period, 26, 380);
   g.font = `600 47px ${MONO}`;
   g.fillStyle = "#f8f3e7";
-  g.fillText(live.clock, 25, 428);
+  g.fillText(data.clock, 25, 428);
 
   g.textAlign = "right";
   g.font = `700 36px ${SERIF}`;
   g.fillStyle = "#f5ecd8";
-  g.fillText(live.temp, 616, 396);
+  g.fillText(data.temp, 616, 396);
   g.font = `600 16px ${SERIF}`;
-  g.fillStyle = "rgba(244, 230, 206, 0.78)";
-  g.fillText(live.desc, 616, 424);
+  g.fillStyle = "rgba(244, 230, 206, 0.84)";
+  g.fillText(data.desc, 616, 424);
   g.restore();
 
   g.strokeStyle = "rgba(0, 0, 0, 0.55)";
@@ -1535,6 +1740,14 @@ function boot() {
     vibe: 0,
     vibeTime: 0,
     powerKey: "",
+    powerOn: false,
+    powerElapsed: 0,
+    powerLevel: 0,
+    hasPowered: false,
+    offAt: 0,
+    signalSmooth: 0,
+    signalTarget: 0,
+    signalReadAt: 0,
     skin: SKIN_FALLBACK,
     loadedSkin: null,
     loadToken: 0
@@ -1573,6 +1786,17 @@ function boot() {
     leverMat: null,
     leverTravel: 0.0065,
     signalMat: null,
+    signalMesh: null,
+    signalUniforms: null,
+    dialMat: null,
+    nightMat: null,
+    baseDialEmissive: 0.9,
+    baseNightEmissive: 0.95,
+    baseDialGlow: 0.5,
+    baseGlowColor: 0xffb266,
+    baseLights: null,
+    envBase: 0.68,
+    feel: null,
     knobTargets: [],
     switchTargets: [],
     pickMeshes: [],
@@ -1584,6 +1808,7 @@ function boot() {
     speakerMotion: null,
     blob: null,
     floor: null,
+    bodyBounds: null,
     cfg: null,
     hoverAt: 0
   };
@@ -1600,9 +1825,27 @@ function boot() {
     dialSig: "",
     nightSig: "",
     stationSig: "",
-    brandSig: ""
+    brandSig: "",
+    data: null,
+    scene: null,
+    sceneKind: "clear",
+    noticeKind: "clear",
+    mood: { day: 0, cloud: 0.08, rain: 0, snow: 0, fog: 0, storm: 0 },
+    moodInit: false,
+    moodTime: 0,
+    moonName: "",
+    moonIllumination: 82,
+    moonKey: "",
+    nightDirty: false,
+    nightDrawnAt: 0,
+    weatherLight: { wet: 0, cool: 0, keyI: 0, fillI: 0, rimI: 0, hemiI: 0, flash: 0, exposure: 1.06 },
+    metrics: null
   };
+  let lightTint = null;
+  let lightMix = null;
+  let metricsVec = null;
   const moonCache = {};
+  const reducedMotionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 
   function targetSkin() {
     const skin = root.dataset.skin || SKIN_FALLBACK;
@@ -1637,7 +1880,9 @@ function boot() {
       moonName: text("moonName", "盈凸月"),
       station: text("stationName", "上海经典音乐广播 FM94.7"),
       rain: night?.dataset.rain === "true" || page?.dataset.rain === "true",
-      day: night?.dataset.day === "true"
+      day: night?.dataset.day === "true",
+      kind: typeof night?.dataset.weather === "string" ? night.dataset.weather : "",
+      scene: window.NightRadio?.getScene?.() || null
     };
   }
 
@@ -1647,10 +1892,16 @@ function boot() {
     if (key === state.powerKey) return;
     state.powerKey = key;
     const on = key === "on";
-    const cfg = refs.cfg;
+    state.powerOn = on;
     if (refs.lever) refs.lever.position.x = on ? refs.leverTravel : 0;
-    if (refs.leverMat) refs.leverMat.emissiveIntensity = on ? cfg?.leverOn ?? 0.55 : cfg?.leverOff ?? 0;
-    if (refs.signalMat) refs.signalMat.emissiveIntensity = on ? cfg?.signalOn ?? 1.05 : cfg?.signalOff ?? 0.16;
+    if (on) {
+      const feel = refs.feel || FEEL.golden;
+      const hot = state.hasPowered && state.offAt > 0 && performance.now() - state.offAt < 9000;
+      state.powerElapsed = hot ? feel.warmup * 0.35 : 0;
+      state.hasPowered = true;
+    } else if (state.hasPowered) {
+      state.offAt = performance.now();
+    }
   }
 
   function refreshTextures(force = false) {
@@ -1672,6 +1923,8 @@ function boot() {
       drawStation(live.stationCtx, data, cfg.station);
       live.stationTex.needsUpdate = true;
     }
+    live.data = data;
+    live.scene = data.scene;
     const nightSig = [
       data.city,
       data.period,
@@ -1679,14 +1932,11 @@ function boot() {
       data.temp,
       data.desc,
       data.moonName,
-      data.rain ? 1 : 0,
-      data.day ? 1 : 0,
       fontsReady ? 1 : 0
     ].join("|");
     if (force || nightSig !== live.nightSig) {
       live.nightSig = nightSig;
-      drawNight(live.nightCtx, data, moonCache);
-      live.nightTex.needsUpdate = true;
+      live.nightDirty = true;
     }
     const brandSig = `brand|${fontsReady ? 1 : 0}`;
     if (force || brandSig !== live.brandSig) {
@@ -1695,6 +1945,80 @@ function boot() {
       live.brandTex.needsUpdate = true;
     }
     syncPower();
+  }
+
+  function readSceneTarget() {
+    const scene = window.NightRadio?.getScene?.() || live.scene;
+    if (scene) {
+      return {
+        kind: typeof scene.kind === "string" ? scene.kind : "clear",
+        mood: {
+          day: clamp(Number(scene.day) || 0, 0, 1),
+          cloud: clamp(Number(scene.cloud) || 0, 0, 1),
+          rain: clamp(Number(scene.rain) || 0, 0, 1),
+          snow: clamp(Number(scene.snow) || 0, 0, 1),
+          fog: clamp(Number(scene.fog) || 0, 0, 1),
+          storm: clamp(Number(scene.storm) || 0, 0, 1)
+        },
+        moonName: typeof scene.moonName === "string" ? scene.moonName : "",
+        moonIllumination: Number.isFinite(Number(scene.moonIllumination)) ? Number(scene.moonIllumination) : 82
+      };
+    }
+    const night = document.getElementById("nightScene");
+    const rainy = night?.dataset.rain === "true" || document.getElementById("page")?.dataset.rain === "true";
+    const day = night?.dataset.day === "true";
+    return {
+      kind: typeof night?.dataset.weather === "string" ? night.dataset.weather : rainy ? "rain" : "clear",
+      mood: { day: day ? 1 : 0, cloud: rainy ? 0.92 : 0.08, rain: rainy ? 0.6 : 0, snow: 0, fog: 0, storm: 0 },
+      moonName: "",
+      moonIllumination: 82
+    };
+  }
+
+  function advanceScreen(dt, now) {
+    const next = readSceneTarget();
+    const targetMood = next.mood;
+    if (!live.moodInit) {
+      live.mood = { ...targetMood };
+      live.moodInit = true;
+      live.nightDirty = true;
+    } else {
+      for (const key of SCREEN_FIELDS) {
+        const diff = targetMood[key] - live.mood[key];
+        if (Math.abs(diff) > SCREEN_EPS) {
+          live.mood[key] += diff * (1 - Math.exp(-dt / SCREEN_EASE[key]));
+          if (Math.abs(targetMood[key] - live.mood[key]) < SCREEN_EPS) live.mood[key] = targetMood[key];
+          live.nightDirty = true;
+        } else if (live.mood[key] !== targetMood[key]) {
+          live.mood[key] = targetMood[key];
+          live.nightDirty = true;
+        }
+      }
+    }
+    if (next.kind !== live.noticeKind) {
+      live.noticeKind = next.kind;
+      live.nightDirty = true;
+    }
+    const moonKey = `${next.moonName}|${Math.round(next.moonIllumination)}`;
+    if (moonKey !== live.moonKey) {
+      live.moonKey = moonKey;
+      live.nightDirty = true;
+    }
+    const powered = document.getElementById("soundButton")?.dataset.state === "on";
+    const reduced = Boolean(reducedMotionQuery?.matches);
+    const ambient = powered && !reduced && (live.mood.rain > 0.025 || live.mood.snow > 0.025 || live.mood.storm > 0.2);
+    if (ambient) {
+      live.moodTime += dt;
+      if (now - live.nightDrawnAt > 78) live.nightDirty = true;
+    }
+  }
+
+  function paintNight(now) {
+    if (!live.nightCtx || !live.data) return;
+    drawNightScene(live.nightCtx, live.data, moonCache, live.mood, live.moodTime, live.noticeKind || live.sceneKind);
+    live.nightTex.needsUpdate = true;
+    live.nightDrawnAt = now;
+    live.nightDirty = false;
   }
 
   function useCanvasTexture(canvasEl, wrap = false) {
@@ -1721,6 +2045,27 @@ function boot() {
     live.nightSig = "";
     live.stationSig = "";
     live.brandSig = "";
+    live.data = null;
+    live.scene = null;
+    live.sceneKind = "clear";
+    live.noticeKind = "clear";
+    live.mood = { day: 0, cloud: 0.08, rain: 0, snow: 0, fog: 0, storm: 0 };
+    live.moodInit = false;
+    live.moodTime = 0;
+    live.moonName = "";
+    live.moonIllumination = 82;
+    live.moonKey = "";
+    live.nightDirty = false;
+    live.nightDrawnAt = 0;
+    live.metrics = null;
+    live.weatherLight.wet = 0;
+    live.weatherLight.cool = 0;
+    live.weatherLight.keyI = 0;
+    live.weatherLight.fillI = 0;
+    live.weatherLight.rimI = 0;
+    live.weatherLight.hemiI = 0;
+    live.weatherLight.flash = 0;
+    live.weatherLight.exposure = 1.06;
   }
 
   function disposeGltfScene(gltf) {
@@ -1764,6 +2109,16 @@ function boot() {
     refs.leverMat = null;
     refs.leverTravel = 0.0065;
     refs.signalMat = null;
+    refs.signalMesh = null;
+    refs.signalUniforms = null;
+    refs.dialMat = null;
+    refs.nightMat = null;
+    refs.baseDialEmissive = 0.9;
+    refs.baseNightEmissive = 0.95;
+    refs.baseDialGlow = 0.5;
+    refs.baseGlowColor = 0xffb266;
+    refs.baseLights = null;
+    refs.feel = null;
     refs.knobTargets = [];
     refs.switchTargets = [];
     refs.pickMeshes = [];
@@ -1773,8 +2128,15 @@ function boot() {
     refs.bodyBase = null;
     refs.speakerParts = [];
     refs.speakerMotion = null;
+    refs.bodyBounds = null;
     refs.cfg = null;
     state.powerKey = "";
+    state.powerOn = false;
+    state.powerElapsed = 0;
+    state.powerLevel = 0;
+    state.signalSmooth = 0;
+    state.signalTarget = 0;
+    state.signalReadAt = 0;
     state.vibe = 0;
     state.vibeTime = 0;
     resetLive();
@@ -1853,6 +2215,7 @@ function boot() {
   function setupModel(gltf, cfg) {
     disposeModel();
     refs.cfg = cfg;
+    refs.feel = FEEL[cfg.skin] || FEEL.golden;
     model = gltf.scene;
     model.updateMatrixWorld(true);
     scene.add(model);
@@ -1940,6 +2303,8 @@ function boot() {
       live.dialCtx = makeDialCanvas().getContext("2d");
       live.dialTex = useCanvasTexture(live.dialCtx.canvas);
       const mat = own("dial_glass");
+      refs.dialMat = mat;
+      refs.baseDialEmissive = cfg.dialEmissive ?? 0.86;
       mat.map = live.dialTex;
       mat.emissiveMap = live.dialTex;
       const tint = cfg.dialTint || [0.24, 0.22, 0.20];
@@ -1959,6 +2324,8 @@ function boot() {
       live.nightCtx = makeNightCanvas().getContext("2d");
       live.nightTex = useCanvasTexture(live.nightCtx.canvas);
       const mat = own("night_glass");
+      refs.nightMat = mat;
+      refs.baseNightEmissive = 0.95;
       mat.map = live.nightTex;
       mat.emissiveMap = live.nightTex;
       mat.color.setRGB(0.22, 0.24, 0.28);
@@ -1968,6 +2335,8 @@ function boot() {
       mat.roughness = 0.36;
       mat.envMapIntensity = 0.32;
       mat.needsUpdate = true;
+      live.moodInit = false;
+      live.nightDirty = true;
     }
 
     const stationMesh = byName.get("station_plate");
@@ -2011,8 +2380,80 @@ function boot() {
       leverMat.emissiveIntensity = 0;
       leverMat.needsUpdate = true;
     }
-    const signalMat = own("signal_bars");
-    if (signalMat) refs.signalMat = signalMat;
+    const signalMesh = byName.get("signal_bars");
+    if (signalMesh) {
+      const signalMat = own("signal_bars");
+      refs.signalMat = signalMat;
+      refs.signalMesh = signalMesh;
+      const signalColor = cfg.signalColor ?? 0xff7a1f;
+      signalMat.color.setHex(signalColor).multiplyScalar(0.16);
+      signalMat.emissive.setHex(signalColor);
+      signalMat.metalness = 0.12;
+      signalMat.roughness = 0.34;
+      signalMat.envMapIntensity = 0.45;
+      signalMesh.geometry.computeBoundingBox();
+      const box = signalMesh.geometry.boundingBox || new THREE.Box3();
+      const posAttr = signalMesh.geometry.getAttribute("position");
+      let barThresholds = null;
+      if (posAttr && posAttr.count > 0 && posAttr.count % 24 === 0) {
+        const barCount = posAttr.count / 24;
+        const tops = [];
+        for (let bar = 0; bar < barCount; bar += 1) {
+          let top = -Infinity;
+          for (let i = bar * 24; i < (bar + 1) * 24; i += 1) top = Math.max(top, posAttr.getY(i));
+          tops.push(Math.round(top * 100000) / 100000);
+        }
+        const levels = [...new Set(tops)].sort((a, b) => a - b);
+        const thresholdByTop = new Map();
+        levels.forEach((top, index) => {
+          const ratio = levels.length > 1 ? index / (levels.length - 1) : 1;
+          thresholdByTop.set(top, 0.18 + ratio * 0.6);
+        });
+        barThresholds = new Float32Array(posAttr.count);
+        for (let bar = 0; bar < barCount; bar += 1) {
+          const threshold = thresholdByTop.get(tops[bar]);
+          for (let i = bar * 24; i < (bar + 1) * 24; i += 1) barThresholds[i] = threshold;
+        }
+      } else if (posAttr) {
+        barThresholds = new Float32Array(posAttr.count).fill(-1);
+      }
+      if (barThresholds) {
+        signalMesh.geometry.setAttribute("aBarTh", new THREE.BufferAttribute(barThresholds, 1));
+      }
+      const uniforms = {
+        uSignalLevel: { value: 0 },
+        uSignalLit: { value: 0 },
+        uBarMinY: { value: box.min.y },
+        uBarSpan: { value: Math.max(0.001, box.max.y - box.min.y) }
+      };
+      refs.signalUniforms = uniforms;
+      signalMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uSignalLevel = uniforms.uSignalLevel;
+        shader.uniforms.uSignalLit = uniforms.uSignalLit;
+        shader.uniforms.uBarMinY = uniforms.uBarMinY;
+        shader.uniforms.uBarSpan = uniforms.uBarSpan;
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "#include <common>",
+            "#include <common>\nvarying float vSignalH;\nvarying float vBarTh;\nuniform float uBarMinY;\nuniform float uBarSpan;\nattribute float aBarTh;"
+          )
+          .replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nvSignalH = clamp((position.y - uBarMinY) / uBarSpan, 0.0, 1.0);\nvBarTh = aBarTh;"
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "#include <common>",
+            "#include <common>\nvarying float vSignalH;\nvarying float vBarTh;\nuniform float uSignalLevel;\nuniform float uSignalLit;"
+          )
+          .replace(
+            "#include <emissivemap_fragment>",
+            "#include <emissivemap_fragment>\nfloat signalLevel = clamp(uSignalLevel, 0.0, 1.0);\nfloat signalSweepCut = mix(0.05, 1.03, signalLevel);\nfloat signalLadder = smoothstep(vBarTh - 0.02, vBarTh + 0.02, signalLevel);\nfloat signalSweep = 1.0 - smoothstep(signalSweepCut - 0.035, signalSweepCut + 0.035, vSignalH);\nfloat signalFill = vBarTh > -0.5 ? signalLadder : signalSweep;\ntotalEmissiveRadiance *= mix(0.045, 1.0, mix(1.0, signalFill, uSignalLit));"
+          );
+      };
+      signalMat.customProgramCacheKey = () => "nightradio-signal-bars-v2";
+      signalMat.needsUpdate = true;
+    }
 
     refs.knobTargets = meshes.filter((mesh) => mesh.name.startsWith("knob_"));
     refs.switchTargets = Array.from(SWITCH_NAMES).map((name) => byName.get(name)).filter(Boolean);
@@ -2071,6 +2512,7 @@ function boot() {
     const bounds = new THREE.Box3().setFromObject(model);
     const center = bounds.getCenter(new THREE.Vector3());
     const size = bounds.getSize(new THREE.Vector3());
+    refs.bodyBounds = { min: bounds.min.clone(), max: bounds.max.clone() };
     TARGET = center.clone();
     FIT_POINTS = [];
     const stride = Math.max(1, Math.ceil(totalVerts / 1400));
@@ -2089,6 +2531,17 @@ function boot() {
     // 按皮肤微调灯光
     if (keyLight) {
       const l = cfg.lights || {};
+      refs.baseLights = {
+        key: l.key ?? 0xffd7aa,
+        keyI: l.keyI ?? 2.25,
+        fill: l.fill ?? 0xa9c1e6,
+        fillI: l.fillI ?? 0.36,
+        rim: l.rim ?? 0xffa45c,
+        rimI: l.rimI ?? 1.25,
+        hemiSky: l.hemiSky ?? 0xffe2bf,
+        hemiGround: l.hemiGround ?? 0x140c07,
+        hemiI: l.hemiI ?? 0.55
+      };
       hemiLight.color.setHex(l.hemiSky ?? 0xffe2bf);
       hemiLight.groundColor.setHex(l.hemiGround ?? 0x140c07);
       hemiLight.intensity = l.hemiI ?? 0.55;
@@ -2103,13 +2556,16 @@ function boot() {
     }
     if (dialGlow) {
       const glow = cfg.glow || { color: 0xffb266, intensity: 0.55 };
+      refs.baseGlowColor = glow.color ?? 0xffb266;
+      refs.baseDialGlow = glow.intensity ?? 0.55;
       dialGlow.color.setHex(glow.color);
-      dialGlow.intensity = glow.intensity;
+      dialGlow.intensity = refs.baseDialGlow * 0.26;
       if (dialMesh) {
         const dialCenter = new THREE.Box3().setFromObject(dialMesh).getCenter(new THREE.Vector3());
         dialGlow.position.set(dialCenter.x, dialCenter.y, dialCenter.z + 0.22);
       }
     }
+    refs.envBase = 0.68;
 
     const blobTex = new THREE.CanvasTexture(makeEnvironmentBlob());
     const blob = new THREE.Mesh(
@@ -2326,6 +2782,11 @@ function boot() {
       refreshTextures();
     }
     syncPower();
+    advanceScreen(dt, now);
+    if (live.nightDirty && live.nightCtx) paintNight(now);
+    advancePower(dt);
+    advanceSignal(dt, now);
+    applyAppearance();
     advanceVibration(dt);
     const ease = 1 - Math.exp(-dt * 8.5);
     view.az += (view.taz - view.az) * ease;
@@ -2343,7 +2804,177 @@ function boot() {
       TARGET.z + r * Math.sin(view.pol) * Math.cos(az)
     );
     camera.lookAt(TARGET);
+    updateScreenMetrics();
     renderer.render(scene, camera);
+  }
+
+  function advancePower(dt) {
+    const feel = refs.feel || FEEL.golden;
+    const reduced = Boolean(reducedMotionQuery?.matches);
+    const warmup = reduced ? Math.min(feel.warmup, 0.16) : feel.warmup;
+    if (state.powerOn) {
+      state.powerElapsed = Math.min(warmup, state.powerElapsed + dt);
+    } else {
+      state.powerElapsed = Math.max(0, state.powerElapsed - dt * (warmup / 0.14));
+    }
+    const progress = warmup > 0 ? clamp(state.powerElapsed / warmup, 0, 1) : 1;
+    let level;
+    if (!state.powerOn) {
+      level = progress * progress;
+    } else if (feel.warmupStyle === "tube") {
+      const smooth = progress * progress * (3 - 2 * progress);
+      const flickerWindow = 1 - clamp((progress - 0.2) / 0.26, 0, 1);
+      const t = state.powerElapsed;
+      const flicker = 0.55 + 0.45 * Math.abs(Math.sin(t * 37 + 0.7) * Math.sin(t * 11.3 + 1.9));
+      const sizzle = 0.84 + 0.16 * Math.sin(t * 53 + 0.3);
+      level = smooth * (1 - flickerWindow * (1 - flicker * sizzle));
+    } else if (feel.warmupStyle === "crt") {
+      level = Math.pow(progress, 0.82);
+    } else {
+      level = progress;
+    }
+    state.powerLevel = clamp(level, 0, 1);
+  }
+
+  function advanceSignal(dt, now) {
+    if (now - state.signalReadAt > 30) {
+      state.signalReadAt = now;
+      const nr = window.NightRadio?.getState?.();
+      state.signalTarget = clamp(Number(nr?.signalLevel) || 0, 0, 1);
+    }
+    const tau = state.signalTarget > state.signalSmooth ? 0.045 : 0.16;
+    state.signalSmooth += (state.signalTarget - state.signalSmooth) * (1 - Math.exp(-dt / tau));
+    if (state.signalSmooth < 0.002 && state.signalTarget < 0.002) state.signalSmooth = 0;
+  }
+
+  function updateScreenMetrics() {
+    const bounds = refs.bodyBounds;
+    if (!state.ready || !model || !camera || !bounds) {
+      live.metrics = null;
+      return;
+    }
+    if (!metricsVec) metricsVec = new THREE.Vector3();
+    model.updateMatrixWorld();
+    camera.updateMatrixWorld();
+    const rect = canvas.getBoundingClientRect();
+    const viewRect = viewer.getBoundingClientRect();
+    if (!rect.width || !rect.height) {
+      live.metrics = null;
+      return;
+    }
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < 8; i += 1) {
+      metricsVec.set(
+        i & 1 ? bounds.max.x : bounds.min.x,
+        i & 2 ? bounds.max.y : bounds.min.y,
+        i & 4 ? bounds.max.z : bounds.min.z
+      );
+      metricsVec.applyMatrix4(model.matrixWorld).project(camera);
+      if (!Number.isFinite(metricsVec.x) || !Number.isFinite(metricsVec.y)) continue;
+      const px = (metricsVec.x * 0.5 + 0.5) * rect.width + (rect.left - viewRect.left);
+      const py = (-metricsVec.y * 0.5 + 0.5) * rect.height + (rect.top - viewRect.top);
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
+    }
+    if (!Number.isFinite(minX)) {
+      live.metrics = null;
+      return;
+    }
+    live.metrics = { left: minX, top: minY, right: maxX, bottom: maxY, width: maxX - minX, height: maxY - minY };
+  }
+
+  function applyAppearance() {
+    const cfg = refs.cfg;
+    if (!cfg) return;
+    const p = state.powerLevel;
+    const base = refs.baseLights;
+    const m = live.mood;
+    const night = 1 - m.day;
+    const wet = clamp(m.rain * 0.55 + m.storm * 0.85 + m.cloud * 0.14 + m.fog * 0.18, 0, 1);
+    const cool = clamp(wet + m.snow * 0.62, 0, 1);
+    const flash = clamp(Number(window.StageWeather?.getFlash?.()) || 0, 0, 1);
+    if (base && keyLight && fillLight && rimLight && hemiLight) {
+      if (!lightTint) {
+        lightTint = {
+          keyWet: new THREE.Color(WEATHER_TINT.keyWet),
+          keyStorm: new THREE.Color(WEATHER_TINT.keyStorm),
+          keySnow: new THREE.Color(WEATHER_TINT.keySnow),
+          fillWet: new THREE.Color(WEATHER_TINT.fillWet),
+          fillSnow: new THREE.Color(WEATHER_TINT.fillSnow),
+          rimWet: new THREE.Color(WEATHER_TINT.rimWet),
+          rimSnow: new THREE.Color(WEATHER_TINT.rimSnow),
+          hemiWet: new THREE.Color(WEATHER_TINT.hemiWet),
+          hemiSnow: new THREE.Color(WEATHER_TINT.hemiSnow)
+        };
+        lightMix = new THREE.Color();
+      }
+      const snowK = clamp(m.snow / 0.62, 0, 1);
+      const stormK = clamp(m.storm, 0, 1);
+      const dryDay = m.day * (1 - wet) * (1 - snowK);
+
+      lightMix.copy(lightTint.keyWet).lerp(lightTint.keyStorm, stormK * 0.85).lerp(lightTint.keySnow, snowK * 0.8);
+      keyLight.color.setHex(base.key).lerp(lightMix, clamp(cool * 0.56, 0, 0.72));
+      const keyI = base.keyI * (1 + dryDay * 0.1 + snowK * 0.07 - wet * 0.2 - stormK * 0.14 - m.fog * 0.05);
+
+      lightMix.copy(lightTint.fillWet).lerp(lightTint.fillSnow, snowK * 0.9);
+      fillLight.color.setHex(base.fill).lerp(lightMix, clamp(cool * 0.78 + dryDay * 0.16, 0, 0.85));
+      const fillI = base.fillI * (1 + dryDay * 0.5 + wet * 1.05 + snowK * 0.9);
+
+      lightMix.copy(lightTint.rimWet).lerp(lightTint.rimSnow, snowK * 0.9);
+      rimLight.color.setHex(base.rim).lerp(lightMix, clamp(cool * 0.62, 0, 0.7));
+      const rimI = base.rimI * (1 + dryDay * 0.14 - wet * 0.36 - snowK * 0.24 - m.fog * 0.12);
+
+      lightMix.copy(lightTint.hemiWet).lerp(lightTint.hemiSnow, snowK * 0.9);
+      hemiLight.color.setHex(base.hemiSky).lerp(lightMix, clamp(cool * 0.55, 0, 0.65));
+      const hemiI = base.hemiI * (1 + dryDay * 0.1 - wet * 0.16 - stormK * 0.14 + snowK * 0.06);
+
+      keyLight.intensity = keyI + base.keyI * flash * 1.25;
+      fillLight.intensity = fillI + base.fillI * flash * 2.4 + flash * 0.45;
+      rimLight.intensity = rimI + base.rimI * flash * 0.8;
+      hemiLight.intensity = hemiI + flash * 0.85;
+
+      live.weatherLight.wet = Number(wet.toFixed(3));
+      live.weatherLight.cool = Number(cool.toFixed(3));
+      live.weatherLight.keyI = Number(keyLight.intensity.toFixed(3));
+      live.weatherLight.fillI = Number(fillLight.intensity.toFixed(3));
+      live.weatherLight.rimI = Number(rimLight.intensity.toFixed(3));
+      live.weatherLight.hemiI = Number(hemiLight.intensity.toFixed(3));
+    }
+    live.weatherLight.flash = Number(flash.toFixed(3));
+    if (renderer) renderer.toneMappingExposure = 1.06 + flash * 0.14;
+    live.weatherLight.exposure = Number((renderer ? renderer.toneMappingExposure : 1.06).toFixed(3));
+    if (refs.dialMat) {
+      refs.dialMat.emissiveIntensity = refs.baseDialEmissive * (0.36 + 0.64 * p);
+    }
+    if (refs.nightMat) {
+      refs.nightMat.emissiveIntensity = refs.baseNightEmissive * (0.68 + 0.32 * p);
+    }
+    if (dialGlow) {
+      dialGlow.color.setHex(refs.baseGlowColor);
+      dialGlow.intensity = refs.baseDialGlow * (0.26 + 0.74 * p) * (1 + night * 0.14 + wet * 0.12);
+    }
+    if (refs.leverMat) {
+      const off = cfg.leverOff ?? 0;
+      const on = cfg.leverOn ?? 0.55;
+      refs.leverMat.emissiveIntensity = off + (on - off) * p;
+    }
+    if (refs.signalMat) {
+      const off = cfg.signalOff ?? 0.16;
+      const on = cfg.signalOn ?? 1.05;
+      refs.signalMat.emissiveIntensity = off + (on - off) * p;
+    }
+    if (refs.signalUniforms) {
+      refs.signalUniforms.uSignalLevel.value = state.signalSmooth;
+      refs.signalUniforms.uSignalLit.value = clamp((p - 0.12) / 0.68, 0, 1);
+    }
+    if (scene && "environmentIntensity" in scene) {
+      scene.environmentIntensity = refs.envBase;
+    }
   }
 
   function resetView() {
@@ -2668,12 +3299,28 @@ function boot() {
   window.Radio3D = {
     show,
     resetView,
+    getScreenMetrics() {
+      return live.metrics ? { ...live.metrics } : null;
+    },
     locate() {
       if (!state.ready || !refs.knobWorld || !refs.switchWorld) return null;
       const rect = canvas.getBoundingClientRect();
+      let signal = null;
+      if (refs.signalMesh) {
+        const signalCenter = new THREE.Box3().setFromObject(refs.signalMesh).getCenter(new THREE.Vector3());
+        signal = projectPoint(signalCenter.x, signalCenter.y, signalCenter.z);
+      }
+      let screen = null;
+      const nightMesh = model?.getObjectByName?.("night_glass");
+      if (nightMesh) {
+        const screenCenter = new THREE.Box3().setFromObject(nightMesh).getCenter(new THREE.Vector3());
+        screen = projectPoint(screenCenter.x, screenCenter.y, screenCenter.z);
+      }
       return {
         knob: projectPoint(refs.knobWorld.x, refs.knobWorld.y, refs.knobWorld.z),
         power: projectPoint(refs.switchWorld.x, refs.switchWorld.y, refs.switchWorld.z),
+        signal,
+        screen,
         rect: { x: rect.x, y: rect.y, w: rect.width, h: rect.height }
       };
     },
@@ -2694,6 +3341,18 @@ function boot() {
         leverX: refs.lever?.position.x ?? 0,
         leverTravel: refs.leverTravel,
         signalEmissive: refs.signalMat?.emissiveIntensity ?? 0,
+        dialEmissive: refs.dialMat?.emissiveIntensity ?? 0,
+        nightEmissive: refs.nightMat?.emissiveIntensity ?? 0,
+        leverEmissive: refs.leverMat?.emissiveIntensity ?? 0,
+        signalLevel: state.signalSmooth,
+        signalTarget: state.signalTarget,
+        powerLevel: state.powerLevel,
+        powerElapsed: state.powerElapsed,
+        warmup: refs.feel?.warmup ?? 0,
+        warmupStyle: refs.feel?.warmupStyle ?? "led",
+        envIntensity: scene && "environmentIntensity" in scene ? scene.environmentIntensity : 0,
+        weatherLight: { ...live.weatherLight },
+        screenBox: live.metrics ? { ...live.metrics } : null,
         pointerRot: state.pointerRot,
         vibe: state.vibe,
         speakerParts: refs.speakerParts.length,
@@ -2701,6 +3360,15 @@ function boot() {
         speakerScale: speaker ? speaker.mesh.scale.x / speaker.baseScale.x : 1,
         bodyY: model?.position.y ?? 0,
         bodyZ: model?.position.z ?? 0,
+        screenMood: {
+          kind: live.noticeKind || live.sceneKind,
+          day: Number(live.mood.day.toFixed(3)),
+          cloud: Number(live.mood.cloud.toFixed(3)),
+          rain: Number(live.mood.rain.toFixed(3)),
+          snow: Number(live.mood.snow.toFixed(3)),
+          fog: Number(live.mood.fog.toFixed(3)),
+          storm: Number(live.mood.storm.toFixed(3))
+        },
         view: { az: view.az, pol: view.pol, zoom: view.zoom }
       };
     }

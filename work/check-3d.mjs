@@ -171,7 +171,9 @@ async function checkSkin(tab, url, item, nextItem) {
   await sleep(150);
   const hoverPower = await tab.evaluate(() => document.getElementById("radio3d").dataset.hover || null);
   await clickAt(tab, locate.power.x, locate.power.y);
-  await sleep(340);
+  await sleep(120);
+  const powerWarm = await tab.evaluate(() => window.Radio3D.getState());
+  const warmed = await waitFor(tab, () => window.Radio3D.getState().powerLevel >= 0.97, 4500);
   const powerOn = await tab.evaluate(() => ({
     state: document.getElementById("soundButton").dataset.state,
     d3d: window.Radio3D.getState()
@@ -180,8 +182,8 @@ async function checkSkin(tab, url, item, nextItem) {
     `${tag}power click turns switch on`,
     hoverPower === "power" && powerOn.state !== "off"
       && powerOn.d3d.leverX > 0.004 && powerOn.d3d.leverX <= powerOn.d3d.leverTravel + 1e-9
-      && powerOn.d3d.signalEmissive > 0.6,
-    JSON.stringify({ hoverPower, powerOn })
+      && warmed && powerOn.d3d.powerLevel >= 0.97 && powerOn.d3d.signalEmissive > 0.6,
+    JSON.stringify({ hoverPower, powerWarm: { powerLevel: powerWarm.powerLevel, warmup: powerWarm.warmup, style: powerWarm.warmupStyle }, powerOn })
   );
   await clickAt(tab, locate.power.x, locate.power.y);
   await sleep(450);

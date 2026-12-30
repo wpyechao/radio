@@ -1,28 +1,30 @@
 # HANDOFF · 全球深夜电台（radio）
 
-> 状态快照：2026-12-30，提交基线 `8e52ed4`（已 push 并部署线上）。详细约定、材质参数与验证脚本见 `AGENTS.md` / `README.md`。
+> 状态快照：2026-12-30，提交基线 `8e52ed4`（线上版本）；工作区另有未提交改动（真实扫台 / 音频驱动信号柱 / 电子管预热 / 啸叫·雨底噪·信号柱配色优化 / 5 台信号柱几何修复 / 音量锁 0.68 / 常驻天气昼夜面板 / 2D 舞台 + 机身前前景层 + 3D 屏幕天气 + 直接光与闪电联动；雨夜冷光已移除、`envIntensity` 恒 0.68；天气面板精简为 8 项、“雨”档机顶溅水加强；小雪机顶积雪尝试后已整块回滚），待用户本地验收后再 commit + push + 部署。详细约定、材质参数与验证脚本见 `AGENTS.md` / `README.md`。
 
 ## 定位
 
 - 纯静态单页，无构建、无框架；用户可见界面只有全屏 3D 机身。
-- 8 套年代皮肤（1926–2024）、25 路网络电台（11 路国内）、收藏面板、实时天气/月相、拟物音效、快捷键、3D 播放轻弹。
+- 8 套年代皮肤（1926–2024）、25 路网络电台（11 路国内）、收藏面板、实时天气/月相、常驻天气/昼夜面板（8 天气 + 自动/白天/夜晚，默认实时+自动）、2D 舞台天气（背景天空+机身前前景雨雪/机顶溅水/闪电）、3D 屏幕天气、3D 直接光随天气联动、拟物音效、快捷键、3D 播放轻弹、真实扫台（随机化啸叫/底噪/邻台预听）、音频驱动 SIGNAL 柱（每皮肤专属高对比色 + 阶梯点亮）、按年代区分的电子管预热。
 
 ## 入口与架构
 
-- 入口：`index.html` + `app.js` + `styles.css` + `skins.css` + `assets/radio3d.js`。
+- 入口：`index.html` + `app.js` + `styles.css` + `skins.css` + `assets/radio3d.js` + `assets/stage.js`。
 - 2D 机身 DOM `section.radio#console` 永久 `display:none`，只作数据/逻辑源与无障碍文本，必须保留。
 - 3D：`assets/radio3d.js` 单 renderer/scene/camera；按 `html[data-skin]` 懒加载 `assets/models/<name>.glb.js`；换肤只替换模型，不重建 renderer。
 - 模型链路：`models/<name>.sculta` → `npx -y sculta-3d eval --scene --strict --out models/<name>.glb ...` → `node tools/pack-model.mjs <name>` → `assets/models/<name>.glb.js`；`tools/pack-model.mjs` 默认名是 golden，其它皮肤必须显式传名。
 - 外部 CDN：Three.js 0.169.0、hls.js 1.7.5 均走 `https://registry.npmmirror.com/...`。
-- 运行时 API：`window.NightRadio`（`getState/togglePower/setPower/stepStation/tunePreview/tuneCommit`）；`window.Radio3D`（`show/resetView/locate/getState`）。
-- 交互：方向键 `←/→` 切电台、`↑/↓` 俯仰、`Home/0` 复位、空格开关机；拖 `knob_*` 调台，点 `switch_plate|switch_well|switch_lever` 开关机；空白拖动旋转、滚轮/双指缩放。
+- 运行时 API：`window.NightRadio`（`getState/togglePower/setPower/stepStation/tunePreview/tuneCommit/getScene`）；`window.Radio3D`（`show/resetView/locate/getState/getScreenMetrics`）；`window.StageWeather`（`setMood/getFlash/getState`）。
+- 交互：方向键 `←/→` 切电台、`↑/↓` 俯仰、`Home/0` 复位、空格开关机；拖 `knob_*` 调台（松手才切台，同台不重载），点 `switch_plate|switch_well|switch_lever` 开关机；空白拖动旋转、滚轮/双指缩放。
+- API：`NightRadio.getState()` 含 `signalLevel/signalMode/streamTapped/streamGain/streamGainTarget/tapState/tapRms/tapPaused/tune{...}`，另有 `programGain/weatherOverride/dayOverride/scene`；`Radio3D.getState()` 含 `signalLevel/signalTarget/powerLevel/powerElapsed/warmup/warmupStyle/envIntensity/dialEmissive/nightEmissive/leverEmissive/weatherLight{wet,cool,keyI,fillI,rimI,hemiI,flash,exposure}/screenBox/screenMood`（雨夜冷光已移除，`envIntensity` 恒 0.68）。
+- 天气/昼夜面板（**常驻**，无 `?test=true` 门槛）：左上角皮肤按钮下方一排芯片——天气 `实时/晴/多云/阴/雾/雨/雷雨/小雪` + 分隔线 + 昼夜 `自动/白天/夜晚`。默认 `实时 + 自动`；手动覆盖存 `state.weatherOverride/dayOverride`，切台保持、点回 `实时/自动` 才释放；覆盖不写查询结果和缓存。“雨”= `drizzle` preset（code 61、rain 0.3），`label` 字段覆盖展示文案；中雨/大雨 preset 已删，实时天气仍按 `WEATHER_CODES` 原始标签显示。回归 `node work/check-weather-lab.mjs`。
+- 舞台/前景/灯光：`#stageSky`（z 0，背景）在 `#radio3dCanvas`（z 1，透明）之下，`#stageFx`（z 1，DOM 紧随 canvas 后、`pointer-events:none`）在机身之前画前景雨/雪/雾/尘、机顶溅水（`Radio3D.getScreenMetrics()` 的机身屏幕 AABB 顶边）与闪电。`applyAppearance()` 用 `live.mood` 调 `keyLight/fillLight/rimLight/hemiLight/dialGlow` 并在闪电时同步爆亮 + 提 `toneMappingExposure`；`scene.environmentIntensity` 恒为 `0.68`。回归 `node work/check-stage.mjs`。
 
 ## 当前状态
 
-- 线上：<https://radio.impyc.cn/>，已同步 `8e52ed4`；HTTPS 200、gzip、`Cache-Control: no-cache` 正常。
-- 回归全绿：`audit-models`、`check-playback`、`check-3d`（8 套桌面 + 移动 + 侧面遮挡）、`check-file`（8 套 `file://`）、`check-favorites`、`check-skins`、`check-input`、`measure golden`。
-- 线上 Chrome 冒烟通过：space 模型正常加载、npmmirror 的 Three/hls.js 正常、正面电源可 hover、侧面旋钮/开关被机身遮挡后不响应且状态不变、无控制台/网络错误。
-- 本轮修复：`pickControl()` 改用整机 `refs.pickMeshes` 做 raycast，只认第一个命中为控件，侧面/背面不再隔机身误触；8 套喇叭播放活动组补全中心圆形件，仅 XY 缩放、Z 不加 `pivot.z*(1-scale)` 补偿，只叠加真实前推 `push`，停播精确回位。
+- 线上：<https://radio.impyc.cn/>，已同步 `8e52ed4`；HTTPS 200、gzip、`Cache-Control: no-cache` 正常。工作区四功能改动**尚未提交、未部署**。
+- 本地回归全绿（改动后）：`check-tuning`、`check-weather-lab`、`check-stage`（新增）、`check-3d`、`check-file`（8 套 `file://`）、`check-favorites`、`check-skins`、`audit-models`（含信号柱新规则）、`measure golden`。
+- 本轮改动：真实扫台、音频驱动信号柱、电子管预热；啸叫随机化（双正弦拍频 + 谐波 + 气流噪 + 随机停顿/漂移）、雨底噪 0.058→0.02、信号柱每皮肤专属配色 + `aBarTh` 阶梯点亮、移除雨夜冷光；5 台（gothic/golden/space/clear/neon）信号柱穿模/越界修复并重导 GLB；修复三个 AudioContext 导致 HLS 流请求延迟（共享后 ~190ms）与同台松手重载；锁台增益 0.84→0.68；天气/昼夜面板常驻；`assets/stage.js` 舞台 + 前景层 + 3D 屏幕天气 + 直接光/闪电联动；天气面板 10→8 项并“雨”档机顶溅水加强；小雪机顶积雪两版实现（2D 凸包 / 3D 上表面 shell）均因观感不达标整块移除，代码与文档已清干净。
 
 ## 线上部署
 
@@ -53,8 +55,12 @@ Remove-Item -LiteralPath work/radio-site.tar.gz
 - `work/*.mjs` 的 `tab.evaluate(fn, arg)` 只接收一个参数；`finally` 里直接 `process.exit` 会吞异常，需先 `catch` 打印。`work/check-*.mjs` 是已跟踪脚本，临时脚本别覆盖同名文件，用完清掉并 `git status` 检查。
 - `file://` 下本地字体不要加 `<link rel="preload" ... crossorigin>`；CDN 只用 npmmirror（jsDelivr 超时）。
 - 测 3D 开关前先把 `#soundButton[data-state]` 弄回 `off`，否则首次点击其实是「关机」。
+- 全站只用一个 `AudioContext`（`sharedAudioContext()`）；禁止各自 `new AudioContext()`，否则 HLS 请求会被拖到 1s+。
+- `NON_TAP_HOSTS`（`stream.utvarpsaga.is`、`stream0.wfmu.org`）无 CORS，不能 `createMediaElementSource`，走原生 `<audio>` + `estimate` 信号电平；新增电台若实测无 `Access-Control-Allow-Origin` 要加进来。
+- 信号柱 3D 着色器按 `signal_bars` 几何 y 包围盒算 `uBarMinY/uBarSpan`，5 根柱逐柱用 `aBarTh`（顶点属性，按各自高度档位）阶梯点亮，别退回整柱扫光；每皮肤颜色取 `MODELS[skin].signalColor`；开机验收等 `powerLevel` 到位，不要只等状态切换。改信号柱几何后必须跑 `audit-models`（四角落在安装面三角轮廓内、≥0.8mm 凸出、开关 ≥2mm、螺丝/铆钉 ≥1.5mm、按三角面算距）。
+- 天气/灯光：`scene.environmentIntensity` 必须恒 0.68（`check-tuning` 断言），天气只调直接光；`stageFx` 在 DOM 里必须紧跟 `#radio3dCanvas` 且 `pointer-events:none`，否则会挡 3D 拖拽/点击；`check-stage` 会等一次闪电（≤8s）校验 `StageWeather.getFlash()` 与 `weatherLight` 同步。
 
 ## 待办
 
-- 可选：3D 场景雨夜冷光联动；镜头进入动画与材质微调。
+- 用户本地验收本轮改动 → commit（中文信息）+ push GitHub + 线上部署（流程见上）；可选：镜头进入动画与材质微调；雨夜冷光待以后单独开专项（本次只做直接光调制+闪电同步，`envIntensity` 保持 0.68）。
 - npm 自动发包（2FA/邮件验证码流程繁琐）暂缓，当前继续用本地内嵌 `assets/models/*.glb.js` + 静态部署。
