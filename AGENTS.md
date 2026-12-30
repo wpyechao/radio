@@ -7,7 +7,8 @@
 - 当前验证基线（2026-12-30）：`check-3d`（默认即 3D、无 2D 切换、8 套桌面交互 + 侧面机身遮挡控件不可误触 + 移动端）全绿；`check-favorites`（收藏 / 换台键 / 拟物音效 / 3D 旋钮棘轮 / 播放态 / 移动端顶栏）全绿；`check-playback`（开机延迟 150ms / 3D 左右键切台 / 8 套喇叭组播放脉冲与停播回位）全绿；`check-file` 8 套 `file://` 全绿；`check-skins`（皮肤面板 + 3D 模型跟随）、`check-input`（3D 旋钮拖拽）、`measure golden`（3D 移动端适配）、`audit-models`（含 8 套喇叭动效防越界/防穿模）通过。
 - 页面运行时不引入构建工具；Three.js 走 `index.html` importmap 指向 npmmirror：`https://registry.npmmirror.com/three/0.169.0/files/`（`three` 与 `three/addons/`）；hls.js 1.7.5 同样走 npmmirror：`https://registry.npmmirror.com/hls.js/1.7.5/files/dist/hls.min.js`，本地不再保留 `assets/vendor/hls.min.js`。
 - 页面入口：`index.html` + `app.js` + `styles.css`（基础机身与 3D 覆盖层）+ `skins.css`（换肤面板与其余皮肤）。
-- 线上部署：`https://radio.impyc.cn`（域名 A 记录指向 `fund-ecs`），静态根 `/var/www/radio`，Nginx `/etc/nginx/conf.d/radio.conf`（443），证书 `/etc/nginx/certs/radio-impyc.crt|.key` 由 acme.sh（`dns_ali`）自动续期；80 端口由 `/etc/nginx/sites-available/default` 统一 301 到 HTTPS。发布流程：先 commit + push GitHub，再用 `git archive` 只打包运行文件 `index.html app.js styles.css skins.css assets/`（`assets/` 含 `radio3d.js`、字体与 `assets/models/*.glb.js`，不含 `models/`、`work/`、`tools/`）上传解压到 `/var/www/radio`，最后 `nginx -t && systemctl reload nginx`。
+- 线上部署：`https://radio.impyc.cn`（域名 A 记录指向 `fund-ecs`），静态根 `/var/www/radio`，Nginx `/etc/nginx/conf.d/radio.conf`（443，gzip，`Cache-Control: no-cache`），证书 `/etc/nginx/certs/radio-impyc.crt|.key` 由 acme.sh（`dns_ali`）自动续期（到期 2027-03-30，`Le_ReloadCmd=systemctl reload nginx`）；80 端口由 `/etc/nginx/sites-available/default` 统一 301 到 HTTPS。当前线上已同步到 `8e52ed4`，线上 Chrome 冒烟通过（space 模型加载、npmmirror CDN、正面 hover、侧面遮挡不误触、无控制台/网络错误）。发布流程：先 commit + push GitHub，再用 `git archive` 只打包运行文件 `index.html app.js styles.css skins.css assets/`（`assets/` 含 `radio3d.js`、字体与 `assets/models/*.glb.js`，不含 `models/`、`work/`、`tools/`）上传解压到 `/var/www/radio`，最后 `nginx -t && systemctl reload nginx`；完整命令见 `HANDOFF.md`。注意 `assets/models/*.glb` 原始导出也会随目录上传但运行时只加载 `.glb.js`。
+- 交接摘要：`HANDOFF.md` 记录当前基线、部署步骤、常见坑与待办，状态变化时同步更新。
 
 ## 模型对应
 
@@ -88,8 +89,9 @@ node tools/pack-model.mjs alu-2014
 - 喇叭活动组只缩放 X/Y、不缩放 Z，因此位置补偿绝不能对 Z 加 `pivot.z*(1-scale)`；否则活动组会随缩放向后缩进 `speaker_cloth`，space 右侧环/条与中心圆会看起来穿进布面。`getState().speakerZ` 直接量测第一件的实际前推量（`pushAxis·(position-basePos)`），不要再改回只上报理论 `push` 或包含位置补偿的 `position.z`。
 - CDN 实测（杭州）：npmmirror 100–400ms、CORS 回显 Origin（含 `null`，`file://` 可加载）；jsDelivr 主域/fastly 超时；BootCDN/Staticfile 约 5s，不要换回去。
 - `file://` 下不要给本地字体加 `<link rel="preload" ... crossorigin>`：不透明 origin 会让 Chrome 报 `ERR_FAILED`；字体走 CSS `@font-face` 正常加载。
-- `work/*.mjs` 用的 `tab.evaluate(fn, arg)` 只接收一个参数（`browser.mjs` 用 `JSON.stringify(arg)` 调用）；多值传对象。脚本 `finally` 里直接 `process.exit` 会吞异常，需先 `catch` 打印。
+- `work/*.mjs` 用的 `tab.evaluate(fn, arg)` 只接收一个参数（`browser.mjs` 用 `JSON.stringify(arg)` 调用）；多值传对象。脚本 `finally` 里直接 `process.exit` 会吞异常，需先 `catch` 打印。`work/check-live.mjs` 等 `work/check-*.mjs` 是已跟踪脚本，别当临时文件名覆盖；临时脚本用完清掉并 `git status` 核对。
 
 ## 待办
 
 - 可选：3D 场景接入雨夜冷光联动；镜头进入动画与更细的材质微调（不阻塞当前 8 套交付）。
+- npm 自动发包（2FA/邮件验证码流程繁琐）暂缓，当前继续使用仓库内嵌 `assets/models/*.glb.js` 与本地静态部署。
