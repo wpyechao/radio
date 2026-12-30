@@ -3998,6 +3998,87 @@ html[data-view="3d"] .radio3d {
   outline-offset: 2px;
 }
 
+/* 手机端快捷切台：底部胶囊摇杆（仅小屏显示） */
+.radio3d-step {
+  --step-accent: #ffb45e;
+  position: absolute;
+  left: 50%;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  z-index: 3;
+  display: none;
+  align-items: stretch;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 240, 214, 0.22);
+  border-radius: 99px;
+  background: linear-gradient(180deg, rgba(34, 29, 24, 0.82), rgba(14, 12, 10, 0.92));
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 245, 225, 0.1);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease 0.25s;
+}
+
+.radio3d.is-ready .radio3d-step {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.radio3d-step-key {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #efe4d0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+
+.radio3d-step-key:first-child {
+  border-radius: 99px 0 0 99px;
+}
+
+.radio3d-step-key:last-child {
+  border-radius: 0 99px 99px 0;
+}
+
+.radio3d-step-key svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.radio3d-step-sep {
+  width: 1px;
+  margin: 10px 0;
+  background: linear-gradient(180deg, transparent, rgba(255, 240, 214, 0.24), transparent);
+}
+
+.radio3d-step-key:hover {
+  color: #fff3da;
+}
+
+.radio3d-step-key:active {
+  color: var(--step-accent);
+  background: rgba(255, 240, 214, 0.07);
+}
+
+.radio3d-step-key:focus-visible {
+  outline: 2px solid var(--step-accent);
+  outline-offset: 2px;
+}
+
 @media (max-width: 720px) {
   .view-dock {
     top: 12px;
@@ -4031,6 +4112,10 @@ html[data-view="3d"] .radio3d {
   .radio3d-action {
     padding: 8px 11px;
     font-size: 10px;
+  }
+
+  .radio3d-step {
+    display: flex;
   }
 }
 

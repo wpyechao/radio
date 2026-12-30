@@ -246,17 +246,18 @@
   function resize() {
     const w = Math.max(1, viewer.clientWidth || window.innerWidth);
     const h = Math.max(1, viewer.clientHeight || window.innerHeight);
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const maxPixels = 1900000;
-    const fit = Math.min(1, Math.sqrt(maxPixels / (w * h)));
-    const nextScale = Math.max(0.5, dpr * fit);
-    if (w === width && h === height && Math.abs(nextScale - scale) < 0.01) return;
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const skyBudget = 3200000;
+    const fxBudget = 2000000;
+    const nextScale = Math.max(0.5, Math.min(dpr, 2, Math.sqrt(skyBudget / (w * h))));
+    const nextFxScale = Math.max(0.5, Math.min(dpr, 2, Math.sqrt(fxBudget / (w * h))));
+    if (w === width && h === height && Math.abs(nextScale - scale) < 0.01 && Math.abs(nextFxScale - fxScale) < 0.01) return;
     width = w;
     height = h;
     scale = nextScale;
+    fxScale = nextFxScale;
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
-    fxScale = Math.max(0.5, Math.min(window.devicePixelRatio || 1, 1.25) * Math.sqrt(Math.min(1, 1200000 / (w * h))));
     if (fxCanvas && fx) {
       fxCanvas.width = Math.round(width * fxScale);
       fxCanvas.height = Math.round(height * fxScale);

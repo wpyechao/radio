@@ -671,7 +671,7 @@ function drawDial(g, live, t) {
 }
 
 function makeNightCanvas() {
-  return makeCanvas(640, 448);
+  return makeCanvas(960, 672);
 }
 
 function moonPhase(name) {
@@ -1723,6 +1723,8 @@ function boot() {
   const canvas = document.getElementById("radio3dCanvas");
   const resetBtn = document.getElementById("radio3dReset");
   const fullscreenBtn = document.getElementById("radio3dFullscreen");
+  const prevBtn = document.getElementById("radio3dPrev");
+  const nextBtn = document.getElementById("radio3dNext");
   const loading = document.getElementById("radio3dLoading");
   if (!viewer || !canvas) return;
 
@@ -1750,7 +1752,15 @@ function boot() {
     signalReadAt: 0,
     skin: SKIN_FALLBACK,
     loadedSkin: null,
-    loadToken: 0
+    loadToken: 0,
+    pixelRatio: 1,
+    ratioCap: 0,
+    shadowSize: 2048,
+    perfWarmUntil: 0,
+    perfAcc: 0,
+    perfCount: 0,
+    perfDrops: 0,
+    lastFrameAt: 0
   };
   const view = {
     az: HOME.az,
@@ -2015,7 +2025,10 @@ function boot() {
 
   function paintNight(now) {
     if (!live.nightCtx || !live.data) return;
+    const scale = live.nightCtx.canvas.width / 640;
+    live.nightCtx.setTransform(scale, 0, 0, scale, 0, 0);
     drawNightScene(live.nightCtx, live.data, moonCache, live.mood, live.moodTime, live.noticeKind || live.sceneKind);
+    live.nightCtx.setTransform(1, 0, 0, 1, 0, 0);
     live.nightTex.needsUpdate = true;
     live.nightDrawnAt = now;
     live.nightDirty = false;
@@ -2142,6 +2155,58 @@ function boot() {
     resetLive();
   }
 
+  // 分辨率策略：高 DPR 手机按像素预算跑到 3x，低端机静态降档 + 掉帧再自动退档
+  const RENDER_BUDGET = 6500000;
+  const LOW_END_BUDGET = 2600000;
+  const DEVICE = (() => {
+    const nav = window.navigator || {};
+    const cores = Number(nav.hardwareConcurrency) || 0;
+    const memory = Number(nav.deviceMemory) || 0;
+    const coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+    const lowEnd = (memory > 0 && memory <= 3) || (cores > 0 && cores <= 2);
+    return { cores, memory, coarse, lowEnd };
+  })();
+
+  function pixelRatioFor(width, height) {
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const budget = DEVICE.lowEnd ? LOW_END_BUDGET : RENDER_BUDGET;
+    const byBudget = Math.sqrt(budget / Math.max(1, width * height));
+    const ceiling = Math.min(dpr, DEVICE.lowEnd ? 2 : 3);
+    let ratio = Math.min(ceiling, byBudget);
+    if (state.ratioCap > 0) ratio = Math.min(ratio, state.ratioCap);
+    return Math.max(1, Math.floor(ratio * 20) / 20);
+  }
+
+  function applyRenderRatio() {
+    if (!renderer || !viewer) return;
+    const width = viewer.clientWidth;
+    const height = viewer.clientHeight;
+    if (!width || !height) return;
+    const ratio = pixelRatioFor(width, height);
+    if (Math.abs(ratio - state.pixelRatio) < 0.001) return;
+    state.pixelRatio = ratio;
+    renderer.setPixelRatio(ratio);
+  }
+
+  function watchPerf(frameMs, now) {
+    if (!renderer || state.pixelRatio <= 1.05) return;
+    if (now < state.perfWarmUntil || frameMs <= 0 || frameMs > 250) return;
+    state.perfAcc += frameMs;
+    state.perfCount += 1;
+    if (state.perfCount < 48) return;
+    const avg = state.perfAcc / state.perfCount;
+    state.perfAcc = 0;
+    state.perfCount = 0;
+    if (avg < 29) return;
+    const next = Math.max(1, Math.floor(state.pixelRatio * 0.8 * 20) / 20);
+    if (next >= state.pixelRatio - 0.001) return;
+    state.ratioCap = next;
+    state.pixelRatio = next;
+    state.perfDrops += 1;
+    state.perfWarmUntil = now + 1600;
+    renderer.setPixelRatio(next);
+  }
+
   function createStage() {
     renderer = new THREE.WebGLRenderer({
       canvas,
@@ -2149,7 +2214,9 @@ function boot() {
       alpha: true,
       powerPreference: "high-performance"
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(1);
+    state.pixelRatio = 1;
+    state.shadowSize = DEVICE.coarse || DEVICE.lowEnd ? 1024 : 2048;
     detailAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2181,7 +2248,7 @@ function boot() {
     keyLight.position.set(-0.38, 1.55, 0.95);
     keyLight.target.position.set(0, 0.17, 0);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.mapSize.set(state.shadowSize, state.shadowSize);
     keyLight.shadow.camera.left = -1.15;
     keyLight.shadow.camera.right = 1.15;
     keyLight.shadow.camera.top = 1.15;
@@ -2600,6 +2667,10 @@ function boot() {
     state.loading = false;
     state.failed = false;
     state.loadedSkin = cfg.skin;
+    state.lastFrameAt = 0;
+    state.perfAcc = 0;
+    state.perfCount = 0;
+    state.perfWarmUntil = 0;
     viewer.classList.add("is-ready");
     if (loading) loading.textContent = "";
     canvas.setAttribute(
@@ -2689,6 +2760,7 @@ function boot() {
     const width = viewer.clientWidth;
     const height = viewer.clientHeight;
     if (!width || !height) return;
+    applyRenderRatio();
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -2730,6 +2802,10 @@ function boot() {
     if (state.running || !state.ready) return;
     state.running = true;
     state.lastTime = performance.now();
+    state.lastFrameAt = 0;
+    state.perfAcc = 0;
+    state.perfCount = 0;
+    state.perfWarmUntil = 0;
     state.raf = requestAnimationFrame(tick);
   }
 
@@ -2777,6 +2853,10 @@ function boot() {
     if (!state.ready || !model || !TARGET) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - state.lastTime) / 1000));
     state.lastTime = now;
+    const frameMs = state.lastFrameAt ? now - state.lastFrameAt : 16.7;
+    state.lastFrameAt = now;
+    if (!state.perfWarmUntil) state.perfWarmUntil = now + 2400;
+    watchPerf(frameMs, now);
     if (now - state.lastPoll > 420) {
       state.lastPoll = now;
       refreshTextures();
@@ -3056,6 +3136,8 @@ function boot() {
   }
 
   resetBtn?.addEventListener("click", resetView);
+  prevBtn?.addEventListener("click", () => window.NightRadio?.stepStation?.(-1));
+  nextBtn?.addEventListener("click", () => window.NightRadio?.stepStation?.(1));
 
   canvas.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -3351,6 +3433,12 @@ function boot() {
         warmup: refs.feel?.warmup ?? 0,
         warmupStyle: refs.feel?.warmupStyle ?? "led",
         envIntensity: scene && "environmentIntensity" in scene ? scene.environmentIntensity : 0,
+        pixelRatio: Number(state.pixelRatio.toFixed(2)),
+        ratioCap: Number(state.ratioCap.toFixed(2)),
+        shadowSize: state.shadowSize,
+        perfDrops: state.perfDrops,
+        lowEnd: DEVICE.lowEnd,
+        coarse: DEVICE.coarse,
         weatherLight: { ...live.weatherLight },
         screenBox: live.metrics ? { ...live.metrics } : null,
         pointerRot: state.pointerRot,

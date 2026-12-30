@@ -3934,6 +3934,14 @@
 [data-skin="clear"] .view-dock { --dock-accent: #9dff5a; }
 [data-skin="alu"] .view-dock { --dock-accent: #ff8a3d; }
 [data-skin="prism"] .view-dock { --dock-accent: #ff5b1f; }
+[data-skin="gothic"] .radio3d-step { --step-accent: #d2ad66; }
+[data-skin="golden"] .radio3d-step { --step-accent: #ffb45e; }
+[data-skin="seafoam"] .radio3d-step { --step-accent: #e2573f; }
+[data-skin="space"] .radio3d-step { --step-accent: #ff7434; }
+[data-skin="neon"] .radio3d-step { --step-accent: #39f3e0; }
+[data-skin="clear"] .radio3d-step { --step-accent: #9dff5a; }
+[data-skin="alu"] .radio3d-step { --step-accent: #ff8a3d; }
+[data-skin="prism"] .radio3d-step { --step-accent: #ff5b1f; }
 
 .page {
   --play-accent: #e8b56f;

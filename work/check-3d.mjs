@@ -495,6 +495,35 @@ try {
     await shot(tab, `mobile-${skin}`);
   }
 
+  // 移动端底部切台键：仅小屏可见、不压住底部其它控件、点击能前后切台
+  const stepUi = await tab.evaluate(() => {
+    const box = (el) => el.getBoundingClientRect();
+    const step = document.querySelector(".radio3d-step");
+    const hint = document.querySelector(".radio3d-hint");
+    const acts = document.querySelector(".radio3d-actions");
+    const cs = getComputedStyle(step);
+    const a = box(step);
+    const b = box(hint);
+    const c = box(acts);
+    const overlap = (p, q) => !(p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top);
+    return {
+      display: cs.display,
+      opacity: cs.opacity,
+      pointerEvents: cs.pointerEvents,
+      inView: a.left >= 0 && a.right <= innerWidth && a.bottom <= innerHeight,
+      overlap: overlap(a, b) || overlap(a, c),
+      before: window.NightRadio.getState().stationIndex
+    };
+  });
+  await tab.evaluate(() => document.getElementById("radio3dNext").click());
+  await sleep(650);
+  const afterNext = await tab.evaluate(() => window.NightRadio.getState().stationIndex);
+  await tab.evaluate(() => document.getElementById("radio3dPrev").click());
+  await sleep(650);
+  const afterPrev = await tab.evaluate(() => window.NightRadio.getState().stationIndex);
+  expect("[mobile] bottom station step keys visible, in view, no overlap", stepUi.display === "flex" && stepUi.opacity === "1" && stepUi.pointerEvents === "auto" && stepUi.inView && !stepUi.overlap, JSON.stringify(stepUi));
+  expect("[mobile] next/prev keys step the station forward and back", afterNext === stepUi.before + 1 && afterPrev === stepUi.before, JSON.stringify({ before: stepUi.before, afterNext, afterPrev }));
+
   console.log("issues:", issues.length ? issues : "none");
   if (issues.length) failed += 1;
   console.log(failed === 0 ? "ALL 3D CHECKS PASSED" : `${failed} CHECK(S) FAILED`);
