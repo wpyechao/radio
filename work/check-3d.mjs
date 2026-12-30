@@ -77,7 +77,7 @@ function expect(label, cond, detail = "") {
 async function checkSkin(tab, url, item, nextItem) {
   const { skin, model, global } = item;
   const tag = `[${skin}] `;
-  await tab.call("Page.navigate", { url: `${url}?skin=${skin}&station=shanghai&view=3d` });
+  await tab.call("Page.navigate", { url: `${url}?skin=${skin}&station=shanghai` });
   const isReady = await (async () => {
     const start = Date.now();
     while (Date.now() - start < 25000) {
@@ -113,7 +113,7 @@ async function checkSkin(tab, url, item, nextItem) {
       canvas: { x: Math.round(c.x), y: Math.round(c.y), w: Math.round(c.width), h: Math.round(c.height) },
       viewer: { x: Math.round(v.x), y: Math.round(v.y), w: Math.round(v.width), h: Math.round(v.height) },
       radioDisplay: getComputedStyle(radio).display,
-      label: document.getElementById("view3dLabel").textContent,
+      hasToggle: Boolean(document.getElementById("view3dToggle")),
       hasFullscreen: Boolean(document.getElementById("radio3dFullscreen")),
       errs: window.__errs || []
     };
@@ -128,7 +128,7 @@ async function checkSkin(tab, url, item, nextItem) {
       && early.globalOk
       && early.canvas.x === 0 && early.canvas.y === 0 && early.canvas.w === 1440 && early.canvas.h === 960
       && early.viewer.w === 1440 && early.viewer.h === 960
-      && early.radioDisplay === "none" && early.label === "返回 2D" && early.hasFullscreen,
+      && early.radioDisplay === "none" && !early.hasToggle && early.hasFullscreen,
     JSON.stringify(early)
   );
   await shot(tab, `desktop-${skin}`);
@@ -324,38 +324,19 @@ async function checkSkin(tab, url, item, nextItem) {
     JSON.stringify({ fsOn, fsOff })
   );
 
-  // 返回 2D 再打开
-  await tab.evaluate(() => document.getElementById("view3dToggle").click());
-  await sleep(380);
-  const back2d = await tab.evaluate(() => ({
+  // 常驻 3D：无 2D 切换入口，页面不露出 2D 机身
+  const only3d = await tab.evaluate(() => ({
     view: document.documentElement.dataset.view || null,
-    radioDisplay: getComputedStyle(document.querySelector(".radio")).display,
+    hasToggle: Boolean(document.getElementById("view3dToggle")),
     viewerHidden: document.getElementById("radio3d").hidden,
-    label: document.getElementById("view3dLabel").textContent,
+    radioDisplay: getComputedStyle(document.querySelector(".radio")).display,
     d3d: window.Radio3D.getState()
   }));
   expect(
-    `${tag}returns to 2d and reopens same model`,
-    back2d.view === null && back2d.radioDisplay !== "none" && back2d.viewerHidden && back2d.label === "3D 机身" && back2d.d3d.skin === skin
-  );
-  await tab.evaluate(() => document.getElementById("view3dToggle").click());
-  await waitFor(tab, () => {
-    const d3d = window.Radio3D?.getState?.();
-    return document.documentElement.dataset.view === "3d" && d3d?.on && d3d?.ready;
-  }, 8000);
-  await sleep(550);
-  const again = await tab.evaluate(() => ({
-    view: document.documentElement.dataset.view,
-    d3d: window.Radio3D.getState(),
-    viewerHidden: document.getElementById("radio3d").hidden,
-    radioDisplay: getComputedStyle(document.querySelector(".radio")).display,
-    label: document.getElementById("view3dLabel").textContent
-  }));
-  expect(
-    `${tag}reopens 3d with same skin`,
-    again.view === "3d" && again.d3d.ready && again.d3d.skin === skin && again.d3d.model === model
-      && !again.viewerHidden && again.radioDisplay === "none" && again.label === "返回 2D",
-    JSON.stringify(again)
+    `${tag}stays 3d-only without 2d switch`,
+    only3d.view === "3d" && !only3d.hasToggle && !only3d.viewerHidden && only3d.radioDisplay === "none"
+      && only3d.d3d.on && only3d.d3d.ready && only3d.d3d.skin === skin && only3d.d3d.model === model,
+    JSON.stringify(only3d)
   );
 
   // 3D 中切换皮肤：实时替换模型，不退出 3D
@@ -383,7 +364,7 @@ async function checkSkin(tab, url, item, nextItem) {
     view: document.documentElement.dataset.view || null,
     viewerHidden: document.getElementById("radio3d").hidden,
     radioDisplay: getComputedStyle(document.querySelector(".radio")).display,
-    label: document.getElementById("view3dLabel").textContent,
+    hasToggle: Boolean(document.getElementById("view3dToggle")),
     dockDisplay: getComputedStyle(document.getElementById("viewDock")).display,
     d3d: window.Radio3D.getState(),
     globalOk: typeof window[want.global] === "string" && window[want.global].length > 1000,
@@ -392,7 +373,7 @@ async function checkSkin(tab, url, item, nextItem) {
   expect(
     `${tag}live swap ${skin} -> ${nextSkin} stays in 3d`,
     switchedOk && switched.skin === nextSkin && switched.view === "3d" && !switched.viewerHidden
-      && switched.radioDisplay === "none" && switched.label === "返回 2D"
+      && switched.radioDisplay === "none" && !switched.hasToggle
       && switched.d3d.on && switched.d3d.ready && switched.d3d.skin === nextSkin && switched.d3d.model === nextItem.model
       && switched.globalOk && switched.errs.length === 0,
     JSON.stringify(switched)
@@ -425,7 +406,7 @@ try {
   for (const item of SKINS) {
     const { skin } = item;
     const tag = `[${skin}] `;
-    await tab.call("Page.navigate", { url: `${url}?skin=${skin}&station=shanghai&view=3d` });
+    await tab.call("Page.navigate", { url: `${url}?skin=${skin}&station=shanghai` });
     let mobileReady = false;
     const start = Date.now();
     while (Date.now() - start < 25000) {

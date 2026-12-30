@@ -3997,6 +3997,11 @@ html[data-view="3d"] .radio3d {
     transform: none;
   }
 
+  .radio3d-hint > i:nth-last-child(2),
+  .radio3d-hint > span:last-child {
+    display: none;
+  }
+
   .radio3d-actions {
     right: 12px;
     bottom: 14px;

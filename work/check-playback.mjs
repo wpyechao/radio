@@ -169,17 +169,19 @@ try {
   expect("3d radio plays after arrow-key autostart", playing3d);
   await sleep(350);
   const samples = [];
-  for (let i = 0; i < 4; i += 1) {
+  for (let i = 0; i < 10; i += 1) {
     samples.push(await tab.evaluate(() => {
       const s = window.Radio3D.getState();
-      return { vibe: s.vibe, speakerZ: s.speakerZ, bodyZ: s.bodyZ };
+      return { vibe: s.vibe, speakerZ: s.speakerZ, speakerScale: s.speakerScale, bodyY: s.bodyY };
     }));
-    await sleep(70);
+    await sleep(80);
   }
   const maxVibe = Math.max(...samples.map((s) => s.vibe));
   const speakerSpread = Math.max(...samples.map((s) => s.speakerZ)) - Math.min(...samples.map((s) => s.speakerZ));
-  const bodySpread = Math.max(...samples.map((s) => s.bodyZ)) - Math.min(...samples.map((s) => s.bodyZ));
-  expect("3d body and speaker vibrate while playing", maxVibe > 0.4 && speakerSpread > 0.0002 && bodySpread > 0.00005, JSON.stringify({ maxVibe, speakerSpread, bodySpread, samples }));
+  const scaleSpread = Math.max(...samples.map((s) => s.speakerScale)) - Math.min(...samples.map((s) => s.speakerScale));
+  const bodySpread = Math.max(...samples.map((s) => s.bodyY)) - Math.min(...samples.map((s) => s.bodyY));
+  console.log(`     pulse: vibe=${maxVibe.toFixed(2)} speakerScale=${scaleSpread.toFixed(4)} speakerZ=${speakerSpread.toFixed(4)} bodyY=${bodySpread.toFixed(4)}`);
+  expect("3d body and speaker pulse gently while playing", maxVibe > 0.4 && scaleSpread > 0.004 && scaleSpread < 0.02 && speakerSpread > 0.0003 && speakerSpread < 0.008 && bodySpread > 0.00015 && bodySpread < 0.001, JSON.stringify({ maxVibe, speakerSpread, scaleSpread, bodySpread, samples }));
   await shot(tab, "playback-3d");
 
   await tab.evaluate(() => window.NightRadio.setPower(false));
@@ -190,11 +192,13 @@ try {
       power: s.power,
       vibe: s.vibe,
       speakerZ: s.speakerZ,
+      speakerScale: s.speakerScale,
+      bodyY: s.bodyY,
       bodyZ: s.bodyZ,
       playing: document.getElementById("console")?.classList.contains("is-playing") === true
     };
   });
-  expect("3d vibration stops and settles when powered off", settled.power === "off" && settled.vibe === 0 && Math.abs(settled.speakerZ) < 1e-6 && Math.abs(settled.bodyZ) < 1e-6 && !settled.playing, JSON.stringify(settled));
+  expect("3d vibration stops and settles when powered off", settled.power === "off" && settled.vibe === 0 && Math.abs(settled.speakerZ) < 1e-6 && Math.abs(settled.speakerScale - 1) < 1e-6 && Math.abs(settled.bodyY) < 1e-6 && Math.abs(settled.bodyZ) < 1e-6 && !settled.playing, JSON.stringify(settled));
 
   console.log(failed === 0 ? "ALL PLAYBACK/VIBE/KEYBOARD CHECKS PASSED" : `${failed} CHECK(S) FAILED`);
   await tab.close();

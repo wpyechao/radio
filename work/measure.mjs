@@ -22,22 +22,40 @@ try {
     for (const [w, h] of [[320, 720], [360, 780], [390, 844]]) {
       await tab.call("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: true });
       await tab.call("Page.navigate", { url: `${server.url(page)}?skin=${skin}&station=shanghai` });
-      await sleep(1100);
+      let ready = false;
+      const start = Date.now();
+      while (Date.now() - start < 25000) {
+        ready = await tab.evaluate(() => Boolean(window.Radio3D?.getState?.().ready));
+        if (ready) break;
+        await sleep(150);
+      }
+      await sleep(400);
       const m = await tab.evaluate(() => {
-        const radio = document.querySelector(".radio").getBoundingClientRect();
-        const chooser = document.querySelector(".mobile-chooser").getBoundingClientRect();
+        const rect = document.getElementById("radio3d").getBoundingClientRect();
+        const locate = window.Radio3D.locate();
+        const skinDock = document.getElementById("skinDock").getBoundingClientRect();
+        const viewDock = document.getElementById("viewDock").getBoundingClientRect();
         return {
-          scrollH: document.documentElement.scrollHeight,
+          ready: Boolean(window.Radio3D.getState().ready),
+          innerW: window.innerWidth,
           innerH: window.innerHeight,
-          radioTop: Math.round(radio.top),
-          radioBottom: Math.round(radio.bottom),
-          radioLeft: Math.round(radio.left),
-          radioRight: Math.round(radio.right),
-          chooserBottom: Math.round(chooser.bottom),
-          innerW: window.innerWidth
+          scrollW: document.documentElement.scrollWidth,
+          scrollH: document.documentElement.scrollHeight,
+          viewer: [Math.round(rect.left), Math.round(rect.top), Math.round(rect.width), Math.round(rect.height)],
+          knob: locate?.knob ? [Math.round(locate.knob.x), Math.round(locate.knob.y)] : null,
+          power: locate?.power ? [Math.round(locate.power.x), Math.round(locate.power.y)] : null,
+          topbar: {
+            skinRight: Math.round(skinDock.right),
+            dockLeft: Math.round(viewDock.left),
+            dockRight: Math.round(viewDock.right)
+          }
         };
       });
-      const fits = m.scrollH <= m.innerH && m.radioBottom <= m.innerH + 1 && m.radioLeft >= 0 && m.radioRight <= m.innerW;
+      const inView = (pt) => Boolean(pt && pt[0] > 0 && pt[0] < m.innerW && pt[1] > 0 && pt[1] < m.innerH);
+      const fits = m.ready && m.scrollW <= m.innerW && m.scrollH <= m.innerH
+        && m.viewer[0] === 0 && m.viewer[1] === 0 && m.viewer[2] === m.innerW && m.viewer[3] === m.innerH
+        && inView(m.knob) && inView(m.power)
+        && m.topbar.dockLeft >= m.topbar.skinRight && m.topbar.dockRight <= m.innerW;
       console.log(fits ? "FIT " : "OVER", skin, `${w}x${h}`, JSON.stringify(m));
     }
   }

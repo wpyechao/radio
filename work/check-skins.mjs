@@ -71,15 +71,28 @@ try {
           .map((k) => k.dataset.skin),
         stored: localStorage.getItem("night-radio:skin"),
         active: document.activeElement?.dataset?.skin || document.activeElement?.id || "",
-        ratio: getComputedStyle(radio).aspectRatio,
-        radius: getComputedStyle(radio).borderRadius.slice(0, 36),
-        remodeling: document.getElementById("page").classList.contains("is-remodeling"),
+        radioDisplay: getComputedStyle(radio).display,
+        d3d: window.Radio3D?.getState?.() || null,
         errors: window.__errs.slice()
       };
     });
 
+  const waitSkin = async (want) => {
+    const start = Date.now();
+    while (Date.now() - start < 25000) {
+      const ok = await tab.evaluate((k) => {
+        const d = window.Radio3D?.getState?.();
+        return document.documentElement.dataset.skin === k && d?.ready && d.skin === k;
+      }, want);
+      if (ok) return true;
+      await sleep(120);
+    }
+    return false;
+  };
+
   await tab.call("Page.navigate", { url: `${url}?skin=gothic&station=shanghai` });
   await waitFor(tab, () => document.readyState === "complete" && !!document.getElementById("skinToggle"));
+  await waitFor(tab, () => Boolean(window.Radio3D?.getState?.().ready), 25000);
   await sleep(700);
   let s = await read();
   console.log("INITIAL", JSON.stringify(s));
@@ -87,7 +100,8 @@ try {
   check("initial no model attr", s.model === null, s.model);
   check("initial meta", s.year === "1926" && s.name === "黑檀");
   check("8 skins", s.keys.length === 8, s.keys);
-  check("radio square", s.ratio.replace(/\s/g, "") === "1/1" || s.ratio === "1" || s.ratio.replace(/\s/g, "") === "1/1", s.ratio);
+  check("initial 3d model gothic", s.d3d?.ready && s.d3d?.skin === "gothic" && s.d3d?.model === "gothic-1926", JSON.stringify(s.d3d));
+  check("2d body hidden", s.radioDisplay === "none", s.radioDisplay);
   check("panel initially closed", s.panelHidden && s.expanded === "false");
   check("gothic checked", s.checked.join() === "gothic" && s.tabbable.join() === "gothic");
 
@@ -105,31 +119,32 @@ try {
   });
   await tab.call("Input.dispatchMouseEvent", { type: "mousePressed", x: keyRect.x, y: keyRect.y, button: "left", buttons: 1, clickCount: 1 });
   await tab.call("Input.dispatchMouseEvent", { type: "mouseReleased", x: keyRect.x, y: keyRect.y, button: "left", buttons: 0, clickCount: 1 });
+  const spaceReady = await waitSkin("space");
   await sleep(180);
   s = await read();
   console.log("POINTER_SPACE", JSON.stringify({ ...s, errors: undefined }));
-  check("pointer selects space", s.skin === "space" && s.checked.join() === "space");
+  check("pointer selects space", spaceReady && s.skin === "space" && s.checked.join() === "space");
   check("space meta", s.year === "1968" && s.name === "太空");
-  check("space ratio", s.ratio.replace(/\s/g, "") === "2.08/1", s.ratio);
+  check("3d follows space", s.d3d?.skin === "space" && s.d3d?.model === "space-1968", JSON.stringify(s.d3d));
   check("stored space", s.stored === "space", s.stored);
-  check("flash active", s.remodeling === true);
   check("panel stays open on desktop", !s.panelHidden);
 
-  const ratios = {
-    seafoam: "16/9",
-    neon: "1.66/1",
-    clear: "1.95/1",
-    alu: "2.25/1",
-    prism: "1.05/1",
-    golden: "12/7",
-    gothic: "1/1"
+  const models = {
+    seafoam: "seafoam-1958",
+    neon: "neon-1984",
+    clear: "clear-1996",
+    alu: "alu-2014",
+    prism: "prism-2024",
+    golden: "golden-1938",
+    gothic: "gothic-1926"
   };
-  for (const [skin, ratio] of Object.entries(ratios)) {
+  for (const [skin, model] of Object.entries(models)) {
     await tab.evaluate((k) => document.querySelector(`.skin-key[data-skin="${k}"]`).click(), skin);
+    const loaded = await waitSkin(skin);
     await sleep(130);
     s = await read();
-    check(`click ${skin}`, s.skin === skin && s.year === EXPECT[skin].year && s.name === EXPECT[skin].name, JSON.stringify({ skin: s.skin, year: s.year, name: s.name }));
-    check(`${skin} ratio`, s.ratio.replace(/\s/g, "") === ratio, `${s.ratio} != ${ratio}`);
+    check(`click ${skin}`, loaded && s.skin === skin && s.year === EXPECT[skin].year && s.name === EXPECT[skin].name, JSON.stringify({ skin: s.skin, year: s.year, name: s.name }));
+    check(`${skin} 3d model`, s.d3d?.skin === skin && s.d3d?.model === model, JSON.stringify(s.d3d));
   }
 
   // keyboard radio-group: ArrowRight, ArrowDown, End, Home, wrap
@@ -139,6 +154,12 @@ try {
       document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
     }, name);
     await sleep(110);
+    if (name !== "Escape") {
+      await waitFor(tab, () => {
+        const d = window.Radio3D?.getState?.();
+        return !d || d.skin === document.documentElement.dataset.skin;
+      }, 25000);
+    }
     return read();
   };
   s = await key("ArrowRight");
@@ -163,35 +184,36 @@ try {
   await sleep(120);
   s = await read();
   check("outside click closes", s.panelHidden && s.expanded === "false");
-  await sleep(600);
-  s = await read();
-  check("flash ends", s.remodeling === false);
   check("no errors at end", s.errors.length === 0, s.errors);
 
   // persistence and query override
   await tab.call("Page.navigate", { url: `${url}?station=shanghai` });
   await waitFor(tab, () => document.readyState === "complete" && !!document.getElementById("skinToggle"));
+  await waitFor(tab, () => Boolean(window.Radio3D?.getState?.().ready), 25000);
   await sleep(400);
   s = await read();
-  check("reload remembers gothic", s.skin === "gothic" && s.year === "1926", s.skin);
+  check("reload remembers gothic", s.skin === "gothic" && s.year === "1926" && s.d3d?.skin === "gothic", s.skin);
 
   await tab.call("Page.navigate", { url: `${url}?skin=alu&station=shanghai` });
   await waitFor(tab, () => document.readyState === "complete" && !!document.getElementById("skinToggle"));
+  await waitFor(tab, () => Boolean(window.Radio3D?.getState?.().ready), 25000);
   await sleep(400);
   s = await read();
-  check("query override alu", s.skin === "alu" && s.panelHidden, s.skin);
+  check("query override alu", s.skin === "alu" && s.panelHidden && s.d3d?.skin === "alu", s.skin);
 
   // legacy alias ?model=portable resolves to seafoam
   await tab.call("Page.navigate", { url: `${url}?model=portable&station=shanghai` });
   await waitFor(tab, () => document.readyState === "complete" && !!document.getElementById("skinToggle"));
+  await waitFor(tab, () => Boolean(window.Radio3D?.getState?.().ready), 25000);
   await sleep(400);
   s = await read();
-  check("legacy alias portable -> seafoam", s.skin === "seafoam" && s.year === "1958", s.skin);
+  check("legacy alias portable -> seafoam", s.skin === "seafoam" && s.year === "1958" && s.d3d?.skin === "seafoam", s.skin);
 
   // mobile: choosing a skin closes the panel
   await tab.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await tab.call("Page.navigate", { url: `${url}?skin=golden&station=shanghai` });
   await waitFor(tab, () => document.readyState === "complete" && !!document.getElementById("skinToggle"));
+  await waitFor(tab, () => Boolean(window.Radio3D?.getState?.().ready), 25000);
   await sleep(500);
   await tab.evaluate(() => document.getElementById("skinToggle").click());
   await sleep(150);
@@ -203,9 +225,10 @@ try {
   console.log("MOBILE_BOX", JSON.stringify(box));
   check("mobile panel in viewport", box.panel.l >= 0 && box.panel.r <= box.innerW && box.panel.b <= box.innerH && box.panel.t >= box.toggle.t, box);
   await tab.evaluate(() => document.querySelector('.skin-key[data-skin="neon"]').click());
+  const neonReady = await waitSkin("neon");
   await sleep(160);
   s = await read();
-  check("mobile select closes", s.skin === "neon" && s.panelHidden && s.active === "skinToggle", JSON.stringify({ skin: s.skin, hidden: s.panelHidden, active: s.active }));
+  check("mobile select closes", neonReady && s.skin === "neon" && s.d3d?.skin === "neon" && s.panelHidden && s.active === "skinToggle", JSON.stringify({ skin: s.skin, hidden: s.panelHidden, active: s.active }));
   check("mobile errors", s.errors.length === 0, s.errors);
 
   console.log(failures === 0 ? "ALL SKIN CHECKS PASSED" : `${failures} CHECK(S) FAILED`);

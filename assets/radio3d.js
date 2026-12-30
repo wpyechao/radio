@@ -1501,14 +1501,12 @@ function finishMaterials(meshes, cfg) {
 function boot() {
   const root = document.documentElement;
   const page = document.getElementById("page");
-  const toggle = document.getElementById("view3dToggle");
-  const toggleLabel = document.getElementById("view3dLabel");
   const viewer = document.getElementById("radio3d");
   const canvas = document.getElementById("radio3dCanvas");
   const resetBtn = document.getElementById("radio3dReset");
   const fullscreenBtn = document.getElementById("radio3dFullscreen");
   const loading = document.getElementById("radio3dLoading");
-  if (!toggle || !viewer || !canvas) return;
+  if (!viewer || !canvas) return;
 
   const state = {
     on: false,
@@ -1570,6 +1568,7 @@ function boot() {
     bodyBase: null,
     speakerMesh: null,
     speakerBase: null,
+    speakerCenter: null,
     blob: null,
     floor: null,
     cfg: null,
@@ -1760,6 +1759,7 @@ function boot() {
     refs.bodyBase = null;
     refs.speakerMesh = null;
     refs.speakerBase = null;
+    refs.speakerCenter = null;
     refs.cfg = null;
     state.powerKey = "";
     state.vibe = 0;
@@ -2007,6 +2007,7 @@ function boot() {
     if (speakerMesh) {
       refs.speakerMesh = speakerMesh;
       refs.speakerBase = speakerMesh.position.clone();
+      refs.speakerCenter = new THREE.Box3().setFromObject(speakerMesh).getCenter(new THREE.Vector3());
     }
 
     // 以旋钮罩中心为轴，指针绕 Z 旋转
@@ -2252,29 +2253,28 @@ function boot() {
     const target = sounding ? 1 : 0;
     const previous = state.vibe;
     if (target === 0 && previous === 0) return;
-    state.vibe += (target - state.vibe) * (1 - Math.exp(-dt * (target > state.vibe ? 11 : 7)));
+    state.vibe += (target - state.vibe) * (1 - Math.exp(-dt * (target > state.vibe ? 6 : 4.5)));
     if (target === 0 && state.vibe < 0.002) state.vibe = 0;
     if (state.vibe > 0) state.vibeTime += dt;
     const amp = state.vibe;
     const t = state.vibeTime;
+    const pulse = Math.pow(Math.abs(Math.sin(t * 3.9)), 2.1);
+    const breathe = 0.85 + 0.15 * Math.sin(t * 1.7);
     const body = refs.bodyBase;
     if (model && body) {
-      const shakeX = (Math.sin(t * 47.3) * 0.58 + Math.sin(t * 71.9 + 1.3) * 0.42) * 0.0009 * amp;
-      const shakeY = (Math.sin(t * 53.1 + 0.7) * 0.55 + Math.sin(t * 37.7 + 2.4) * 0.45) * 0.00075 * amp;
-      const shakeZ = Math.sin(t * 61.4 + 0.2) * 0.00055 * amp;
-      model.position.set(body.x + shakeX, body.y + shakeY, body.z + shakeZ);
-      model.rotation.x = body.rx + Math.sin(t * 43.6 + 0.4) * 0.0007 * amp;
-      model.rotation.y = body.ry + Math.sin(t * 57.8 + 1.1) * 0.0006 * amp;
-      model.rotation.z = body.rz + Math.sin(t * 39.9) * 0.0008 * amp;
+      model.position.set(body.x, body.y + pulse * 0.00042 * amp, body.z + pulse * 0.00012 * amp);
+      model.rotation.set(body.rx, body.ry, body.rz);
     }
     const speaker = refs.speakerMesh;
     const speakerBase = refs.speakerBase;
-    if (speaker && speakerBase) {
-      const thump = Math.sin(t * 97) * 0.62 + Math.sin(t * 63 + 0.9) * 0.38;
+    const speakerCenter = refs.speakerCenter;
+    if (speaker && speakerBase && speakerCenter) {
+      const scale = 1 + pulse * 0.011 * amp * breathe;
+      speaker.scale.setScalar(scale);
       speaker.position.set(
-        speakerBase.x + Math.sin(t * 121 + 1.7) * 0.00035 * amp,
-        speakerBase.y + Math.sin(t * 83 + 0.5) * 0.00045 * amp,
-        speakerBase.z + thump * 0.0022 * amp
+        speakerBase.x + speakerCenter.x * (1 - scale),
+        speakerBase.y + speakerCenter.y * (1 - scale),
+        speakerBase.z + speakerCenter.z * (1 - scale) + pulse * 0.0008 * amp
       );
     }
   }
@@ -2366,9 +2366,6 @@ function boot() {
     state.on = true;
     root.dataset.view = "3d";
     viewer.hidden = false;
-    toggle.setAttribute("aria-pressed", "true");
-    toggle.classList.add("is-active");
-    if (toggleLabel) toggleLabel.textContent = "返回 2D";
     requestAnimationFrame(() => {
       resize();
       canvas.focus({ preventScroll: true });
@@ -2390,31 +2387,6 @@ function boot() {
     });
   }
 
-  function hide() {
-    if (!state.on) return;
-    state.on = false;
-    gesture = null;
-    pointers.clear();
-    pinchDist = 0;
-    view.dragging = false;
-    viewer.classList.remove("is-grabbing", "is-knob", "is-power");
-    viewer.removeAttribute("data-hover");
-    if (document.fullscreenElement === viewer) {
-      const pending = document.exitFullscreen?.();
-      pending?.catch?.(() => {});
-    }
-    if (root.dataset.view === "3d") delete root.dataset.view;
-    stopLoop();
-    viewer.hidden = true;
-    toggle.setAttribute("aria-pressed", "false");
-    toggle.classList.remove("is-active");
-    if (toggleLabel) toggleLabel.textContent = "3D 机身";
-  }
-
-  toggle.addEventListener("click", () => {
-    if (state.on) hide();
-    else show();
-  });
   resetBtn?.addEventListener("click", resetView);
 
   canvas.addEventListener("pointerdown", (event) => {
@@ -2658,7 +2630,6 @@ function boot() {
 
   window.Radio3D = {
     show,
-    hide,
     resetView,
     locate() {
       if (!state.ready || !refs.knobWorld || !refs.switchWorld) return null;
@@ -2685,6 +2656,8 @@ function boot() {
         pointerRot: state.pointerRot,
         vibe: state.vibe,
         speakerZ: refs.speakerMesh?.position.z ?? 0,
+        speakerScale: refs.speakerMesh?.scale.x ?? 1,
+        bodyY: model?.position.y ?? 0,
         bodyZ: model?.position.z ?? 0,
         view: { az: view.az, pol: view.pol, zoom: view.zoom }
       };
@@ -2710,8 +2683,7 @@ function boot() {
     else if (state.ready) startLoop();
   });
 
-  const params = new URLSearchParams(window.location.search);
-  if (params.get("view") === "3d") show();
+  show();
 }
 
 boot();

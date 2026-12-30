@@ -79,6 +79,7 @@ try {
   await tab.evaluate(() => localStorage.removeItem("night-radio:favorites:v1"));
   await tab.call("Page.navigate", { url: `${url}?station=shanghai` });
   await waitFor(tab, () => document.readyState === "complete" && !!document.getElementById("favToggle") && document.getElementById("stationName").textContent.includes("94.7"));
+  await waitFor(tab, () => Boolean(window.Radio3D?.getState?.().ready), 25000);
   await sleep(700);
 
   const initial = await tab.evaluate(() => ({
@@ -126,41 +127,43 @@ try {
     await sleep(420);
   }
 
-  // ---- knob drag ratchet sfx ----
-  const knobRect = await tab.evaluate(() => {
-    const r = document.getElementById("knob").getBoundingClientRect();
-    return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, radius: r.width / 2 };
-  });
+  // ---- 3D knob drag ratchet sfx ----
+  const knobPoint = await tab.evaluate(() => window.Radio3D.locate().knob);
+  const knobRadius = 26;
   const startAngle = -Math.PI / 2;
-  const startPoint = { x: knobRect.cx + Math.cos(startAngle) * knobRect.radius * 0.72, y: knobRect.cy + Math.sin(startAngle) * knobRect.radius * 0.72 };
-  await tab.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: startPoint.x, y: startPoint.y });
-  await tab.call("Input.dispatchMouseEvent", { type: "mousePressed", x: startPoint.x, y: startPoint.y, button: "left", buttons: 1, clickCount: 1 });
+  await tab.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: knobPoint.x, y: knobPoint.y + Math.sin(startAngle) * knobRadius });
+  await tab.call("Input.dispatchMouseEvent", { type: "mousePressed", x: knobPoint.x, y: knobPoint.y + Math.sin(startAngle) * knobRadius, button: "left", buttons: 1, clickCount: 1 });
+  await sleep(90);
   await tab.call("Runtime.evaluate", { expression: "window.__sfx.ctx = window.__sfx.osc = window.__sfx.noise = 0" });
-  for (let step = 1; step <= 26; step += 1) {
-    const angle = startAngle + (Math.PI * 0.42 * step) / 26;
+  let dragging = null;
+  for (let step = 1; step <= 14; step += 1) {
+    const angle = startAngle + (Math.PI * 0.85 * step) / 14;
     await tab.call("Input.dispatchMouseEvent", {
       type: "mouseMoved",
-      x: knobRect.cx + Math.cos(angle) * knobRect.radius * 0.72,
-      y: knobRect.cy + Math.sin(angle) * knobRect.radius * 0.72,
+      x: knobPoint.x + Math.cos(angle) * knobRadius,
+      y: knobPoint.y + Math.sin(angle) * knobRadius,
       button: "left",
       buttons: 1
     });
-    await sleep(24);
+    await sleep(26);
+    if (step === 11) {
+      dragging = await tab.evaluate(() => ({
+        dragging: window.NightRadio.getState().dragging,
+        sfx: { ctx: window.__sfx.ctx, osc: window.__sfx.osc, noise: window.__sfx.noise }
+      }));
+    }
   }
-  const dragging = await tab.evaluate(() => ({
-    dragging: window.NightRadio.getState().dragging,
-    sfx: { ctx: window.__sfx.ctx, osc: window.__sfx.osc, noise: window.__sfx.noise }
-  }));
+  const endAngle = startAngle + Math.PI * 0.85;
   await tab.call("Input.dispatchMouseEvent", {
     type: "mouseReleased",
-    x: knobRect.cx + Math.cos(startAngle + Math.PI * 0.42) * knobRect.radius * 0.72,
-    y: knobRect.cy + Math.sin(startAngle + Math.PI * 0.42) * knobRect.radius * 0.72,
+    x: knobPoint.x + Math.cos(endAngle) * knobRadius,
+    y: knobPoint.y + Math.sin(endAngle) * knobRadius,
     button: "left",
     buttons: 0,
     clickCount: 1
   });
   await sleep(500);
-  expect("knob drag emits ratchet ticks", dragging.dragging && dragging.sfx.osc > 0 && dragging.sfx.noise > 0, JSON.stringify(dragging));
+  expect("knob drag emits ratchet ticks", Boolean(dragging) && dragging.dragging && dragging.sfx.osc > 0 && dragging.sfx.noise > 0, JSON.stringify(dragging));
 
   // park the radio off, return to shanghai
   for (let i = 0; i < 4; i += 1) {
@@ -357,19 +360,14 @@ try {
   await tab.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await tab.call("Page.navigate", { url: `${url}?station=shanghai` });
   await waitFor(tab, () => document.readyState === "complete" && !!document.getElementById("favToggle") && document.getElementById("stationName").textContent.includes("94.7"));
+  await waitFor(tab, () => Boolean(window.Radio3D?.getState?.().ready), 25000);
   await sleep(750);
   const mobile = await tab.evaluate(() => {
     const dock = document.getElementById("viewDock").getBoundingClientRect();
     const skinDock = document.getElementById("skinDock").getBoundingClientRect();
-    const mini = document.getElementById("favCurrentMini").getBoundingClientRect();
-    const title = document.getElementById("stationName").getBoundingClientRect();
-    const star = document.getElementById("favCurrentMini").getBoundingClientRect();
     return {
       dock: { left: Math.round(dock.left), right: Math.round(dock.right), top: Math.round(dock.top) },
       skin: { right: Math.round(skinDock.right) },
-      mini: { w: Math.round(mini.width), h: Math.round(mini.height) },
-      title: { left: Math.round(title.left), right: Math.round(title.right), bottom: Math.round(title.bottom) },
-      star: { left: Math.round(star.left), top: Math.round(star.top), width: Math.round(star.width) },
       scrollW: document.documentElement.scrollWidth,
       innerW: window.innerWidth
     };
@@ -381,7 +379,7 @@ try {
     return { left: Math.round(rect.left), right: Math.round(rect.right), top: Math.round(rect.top), bottom: Math.round(rect.bottom), innerW: window.innerWidth, innerH: window.innerHeight, scrollW: document.documentElement.scrollWidth };
   });
   await shot(tab, "fav-mobile-panel");
-  expect("mobile top bar does not collide/overflow", mobile.dock.left > mobile.skin.right && mobile.dock.right <= mobile.innerW && mobile.scrollW <= mobile.innerW && mobile.star.left >= mobile.title.right - 2 && mobile.mini.w >= 24, JSON.stringify(mobile));
+  expect("mobile top bar does not collide/overflow", mobile.dock.left > mobile.skin.right && mobile.dock.right <= mobile.innerW && mobile.scrollW <= mobile.innerW, JSON.stringify(mobile));
   expect("mobile fav panel fits viewport", mobilePanel.left >= 0 && mobilePanel.right <= mobilePanel.innerW && mobilePanel.bottom <= mobilePanel.innerH && mobilePanel.scrollW <= mobilePanel.innerW, JSON.stringify(mobilePanel));
   await tab.evaluate(() => document.querySelector('.fav-item[data-id="sh-donggan101"] .fav-jump').click());
   await sleep(1400);

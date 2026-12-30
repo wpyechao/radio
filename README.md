@@ -1,19 +1,17 @@
 # 全球深夜电台
 
-一张页面就是一台摆在深夜里的短波收音机：25 路真实电台、当地月相与实时天气、短波噪点与雨夜氛围。8 套不同年代的整机皮肤从 1926 换到 2024——换的是结构、材质与部件造型，拧旋钮收台这件事始终不变。
+一张页面就是一台摆在深夜里的短波收音机：25 路真实电台、当地月相与实时天气、短波噪点与雨夜氛围。页面直接呈现全屏 3D 机身，8 套不同年代的整机皮肤从 1926 换到 2024——换的是结构、材质与部件造型，拧旋钮收台这件事始终不变。
 
 直接打开 `index.html` 即可，也可放进任意静态站点根目录。无需构建。
 
 ## 操作
 
-- 拖动右侧大旋钮换台；页面任意位置按 `←` / `→` 分别向左 / 向右拧旋钮，3D 机身里同样用 `←` / `→` 切电台（`↑` / `↓` 调俯仰，鼠标拖动旋转机身），聚焦旋钮时方向键、`PageUp` / `PageDown`、`Home` / `End` 也可换台。
-- 桌面点刻度上的台标，手机用机身底部的电台选择器（含 11 路国内电台）。
-- 电台名旁星标或右上角「收藏」面板里的「收藏当前」收藏当前台；右上角「收藏」展开收藏列表可一键切换或取消，`Esc` / 点外部收起。收藏按电台 `id` 存 `localStorage`（`night-radio:favorites:v1`），刷新后保留。
-- 拨动 `POWER` 开关开机；首次转台也会自动开机。
-- 开关机与拧旋钮带有 Web Audio 合成的拟物音效：拨杆咔哒、棘轮走齿与到位吸附声（不依赖外部音频文件，增益对齐电台 BGM 并带软限幅）；开机先响拨杆声，约 150ms 后才接入并播放电台，延迟内关机不会漏出声音。电台真正播放时，喇叭格栅出现同心声波、单元轻微呼吸、信号柱律动与指示灯呼吸；3D 机身播放时整机与喇叭振膜同步轻微震动，停播平滑回位。
+- 拖动机身右侧大旋钮换台；`←` / `→` 切电台（左减右增），`↑` / `↓` 调整俯仰，鼠标 / 单指拖动空白处旋转机身（跟手无缓动），滚轮 / 双指 / `+` `-` 缩放，双击空白或按 `Home` / `0` 复位视角，右下角有「全屏 / 复位」。
+- 右上角「收藏」展开收藏面板，点「收藏当前」收藏当前台、点收藏项一键切换、`×` 取消，`Esc` / 点外部收起；收藏按电台 `id` 存 `localStorage`（`night-radio:favorites:v1`），刷新后保留。也可用 `?skin=…&station=…` 直接指定皮肤与电台。
+- 点击 3D 机身电源开关或按空格开机；切台 / 拖旋钮松手也会自动开机。页面打开即显示当前皮肤的全屏 3D 机身，没有 2D 视图切换。
+- 开关机与拧旋钮带有 Web Audio 合成的拟物音效：拨杆咔哒、棘轮走齿与到位吸附声（不依赖外部音频文件，增益对齐电台 BGM 并带软限幅）；开机先响拨杆声，约 150ms 后才接入并播放电台，延迟内关机不会漏出声音。电台真正播放时，3D 机身随节拍做很轻的上下弹动，喇叭振膜约 1% 鼓起；停播平滑回位（没有高频抖动）。
 - 转到当地正在下雨的台，观测窗、指针、机身冷光会一起转蓝。
-- 左上角年代按钮展开换肤面板：点选或方向键切换，`Esc` / 点外部收起，选择会记住。`?skin=gothic|golden|seafoam|space|neon|clear|alu|prism` 可直接打开指定皮肤；旧 `?model=` 别名仍兼容。
-- 右上角始终有「3D 机身」按钮：打开**当前年代皮肤**对应的全屏 3D 机身，`?view=3d` 可直接打开当前皮肤。3D 里可拖空白处旋转（跟手无缓动）、拖动右侧旋钮实时调台并吸附电台、点电源开关或按空格开关机、`←` / `→` 切电台、`↑` / `↓` 调俯仰、滚轮 / 双指 / `+` `-` 缩放，右下角有「全屏 / 复位」，双击空白或按 `Home` / `0` 也可复位。3D 状态下换肤会实时替换成另一台年代整机，不会退出 3D。
+- 左上角年代按钮展开换肤面板：点选或方向键切换，`Esc` / 点外部收起，选择会记住。`?skin=gothic|golden|seafoam|space|neon|clear|alu|prism` 可直接打开指定皮肤；旧 `?model=` 别名仍兼容。换肤会实时替换成另一台年代整机，不重建渲染器。
 
 ## 8 套年代整机
 
@@ -54,7 +52,7 @@
 - 月相：本地计算朔望月周期；南半球台站自动左右镜像月相。
 - 当地时间：`Intl.DateTimeFormat` 按台站 IANA 时区实时刷新。
 - 声音：MP3 / AAC 直连；HLS 台站由 npmmirror 上的 `hls.js@1.7.5`（`https://registry.npmmirror.com/hls.js/1.7.5/files/dist/hls.min.js`，Apache-2.0）接入；调台间隙播放 Web Audio 合成的短波静电与雨声；旋钮棘轮、到位声与开关机拨杆声同样由 Web Audio 实时合成。
-- 界面：纯 HTML / CSS / Canvas，无框架、无构建；`styles.css` 为 1938 黄金年代基础机身，`skins.css` 承载换肤面板与其余 7 台整机；字体文件及 OFL 许可位于 `assets/fonts/`。
+- 界面：纯 HTML / CSS / Canvas / WebGL，无框架、无构建；`styles.css` / `skins.css` 中的 2D 机身 DOM 保留但永久隐藏，仅作为数据源与无障碍文本；用户可见界面是 3D 机身 + 顶栏皮肤/收藏 + 全屏/复位。字体文件及 OFL 许可位于 `assets/fonts/`。
 
 ## 3D 机身（8 套年代整机）
 
@@ -71,13 +69,14 @@
 | `alu` | `alu-2014` | 阳极铝一体机、雾白织物喇叭面、黑玻璃 OLED、滚花银旋钮 |
 | `prism` | `prism-2024` | 透明 PC 方机、黑 PCB、黄铜线圈与螺丝、橙色排线与裸露单元 |
 
-- 运行时：`assets/radio3d.js`（经典脚本，无构建），按当前 `html[data-skin]` 按需加载对应 `assets/models/<file>.glb.js`，按文件缓存；首次点 3D 才下载 three.js 与模型。`index.html` 的 importmap 指向 npmmirror 阿里云源 `https://registry.npmmirror.com/three/0.169.0/files/`。
+- 运行时：`assets/radio3d.js`（经典脚本，无构建）在页面加载后自动进入 3D，按当前 `html[data-skin]` 加载对应 `assets/models/<file>.glb.js`，按文件缓存；换肤只加载目标模型。`index.html` 的 importmap 指向 npmmirror 阿里云源 `https://registry.npmmirror.com/three/0.169.0/files/`。
 - 视图与相机：`#radio3d` 以 `position: fixed; inset: 0; height: 100dvh` 覆盖整个视口，「全屏」按钮再调用原生 Fullscreen API；相机由 `orbitFit(az, pol)` 按当前模型的实际包围盒与顶点逐角度求最小安全距离（横向 / 纵向分别留 7% / 12% 边距），任意机型、角度和俯仰下整机始终完整入镜。极角限制 `[1.05, 1.5]`，缩放 `[0.68, 1.85]`，拖拽时 `az/pol` 同步写入当前值与目标值（跟手无滞后、无自动晃动）。
 - 交互拾取：所有 `knob_*` 网格组成调频旋钮（`knob_pointer` 绕 `knob_rose` 中心旋转），`switch_plate / switch_well / switch_lever` 为电源开关；控件屏幕坐标由模型投影实时计算，不写死位置。旋钮按投影圆心计算角度增量，拖动时 `NightRadio.tunePreview()` 实时换台并转动指针，松手 `tuneCommit()` 吸附电台；开关、空格调用 `NightRadio.togglePower()`。
-- 状态联动：`syncPower()` 以 `#soundButton[data-state="on"]` 为准（仅 `on` 才算开机，`error` 时开关回落），按每台模型配置同步拨杆位移、杆与信号柱的自发光。`window.Radio3D.getState()` 返回当前 `skin / targetSkin / model / leverX / signalEmissive / pointerRot / view` 等状态，`locate()` 返回当前旋钮、开关的屏幕坐标。
+- 状态联动：`syncPower()` 以 `#soundButton[data-state="on"]` 为准（仅 `on` 才算开机，`error` 时开关回落），按每台模型配置同步拨杆位移、杆与信号柱的自发光；`tick` 每帧同步一次，开关与切台自动开机时拨杆、信号柱立即响应。`window.Radio3D.getState()` 返回当前 `skin / targetSkin / model / leverX / signalEmissive / pointerRot / vibe / speakerScale / bodyY / bodyZ / view` 等状态，`locate()` 返回当前旋钮、开关的屏幕坐标。
+- 播放弹动：`advanceVibration(dt)` 读 `#console.is-playing` 做平滑淡入淡出；约 0.8 秒一次的柔和脉冲让整机上下轻弹约 0.4mm（无旋转），喇叭振膜 `speaker_cloth`（neon 为 `speaker_orb`）绕自身中心轻微鼓起约 1%，停播后平滑回到基准位置/缩放。
 - 材质与主题：每台有独立灯光、刻度盘与铭牌配色、PBR 参数；运行时用程序化 Canvas 纹理补齐拉丝金属、黄铜包浆、微颗粒漆面、皮革压纹、织物经纬、纸纤锥盆和乌木木纹，并按部件名重置金属度 / 粗糙度 / 环境反射（`finishMaterials`），配合自建暗色摄影棚环境贴图（`makeStudioEnvironment`）让金属高光与塑料粗糙度更接近真实材质，不依赖外部贴图、`file://` 可用。胡桃木与织纹喇叭布覆盖仅用于 `golden`。8 台模型还补齐了实体的螺丝、乳钉、旋钮车纹、金属箍、铆钉、散热槽、走线与焊盘等硬件细节。刻度与指针跟随当前频率，观测窗读取城市、当地时间、天气与月相，换台时同步刷新。
 - 刻度盘为低金属度、高粗糙度的哑光丝印材质（`dialPbr` / `dialEnv` 见 `MODELS`），避免主光与环境贴图在玻璃上形成高光带遮挡数字；夜景观测窗保留轻微玻璃光泽。
-- 3D 内换肤：切换皮肤时释放旧几何 / 材质 / 纹理并加载当前皮肤对应模型，保持 3D 视角不退出；返回 2D 后恢复对应年代 2D 机身。
+- 换肤：切换皮肤时释放旧几何 / 材质 / 纹理并加载当前皮肤对应模型，保持当前 3D 视角与渲染器。
 - 重新生成任意模型（示例为 `alu-2014`；其余替换 `<name>` 即可）：
 
 ```bash
@@ -86,6 +85,6 @@ node tools/pack-model.mjs alu-2014
 ```
 
 - 模型几何审计：`node work/audit-models.mjs`，检查 8 台 GLB 的越界、旋钮/刻度盘/观测窗/铭牌/标签间距、标签遮挡与对位；改任何 `.sculta` 并重导出后必须全绿。
-- 回归：`node work/shot-3d.mjs` 输出 8 台 3D 截图到 `work/3d/<skin>.png`；`node work/check-3d.mjs`、`node work/check-file.mjs` 覆盖交互、全屏、`file://` 与移动端；`node work/check-favorites.mjs` 覆盖收藏/换台键/音效/播放动效；`node work/check-playback.mjs` 覆盖开机延迟、3D 左右键切台与 3D 播放震动回位。
+- 回归：`node work/shot-3d.mjs` 输出 8 台 3D 截图到 `work/3d/<skin>.png`；`node work/check-3d.mjs`（默认即 3D、无 2D 入口、8 套桌面+移动端）、`node work/check-file.mjs`（`file://`）覆盖交互、全屏与移动端；`node work/check-favorites.mjs` 覆盖收藏/换台键/音效/3D 旋钮棘轮；`node work/check-playback.mjs` 覆盖开机延迟、3D 左右键切台与柔和播放弹动回位；`node work/check-skins.mjs`、`node work/check-input.mjs`、`node work/measure.mjs golden` 分别覆盖皮肤面板与 3D 模型跟随、3D 旋钮拖拽、3D 移动端视口适配。
 
 公开网络流由第三方提供，部分源站首字节较慢；若某路临时断流，电源开关会变为「重试」状态。

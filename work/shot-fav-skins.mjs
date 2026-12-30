@@ -22,7 +22,12 @@ try {
   const skins = ["gothic", "golden", "seafoam", "space", "neon", "clear", "alu", "prism"];
   for (const skin of skins) {
     await tab.call("Page.navigate", { url: `${url}?skin=${skin}&station=shanghai` });
-    await sleep(900);
+    for (let i = 0; i < 120; i += 1) {
+      const ok = await tab.evaluate(() => Boolean(window.Radio3D?.getState?.().ready));
+      if (ok) break;
+      await sleep(150);
+    }
+    await sleep(450);
     await tab.evaluate(() => document.getElementById("favToggle").click());
     await sleep(350);
     const image = await tab.call("Page.captureScreenshot", { format: "png" });
