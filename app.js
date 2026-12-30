@@ -790,6 +790,7 @@
     pausedForTune: false,
     notice: ""
   };
+  const POWER_ON_DELAY = 150;
   let userMuted = false;
 
   let dialPins = [];
@@ -797,6 +798,7 @@
   let tuneAnimation = null;
   let streamToken = 0;
   let streamTimer = 0;
+  let powerOnTimer = 0;
   let reModelTimer = 0;
   let hlsInstance = null;
   let hlsRecovered = 0;
@@ -1471,8 +1473,19 @@
       try {
         this.ctx = new AudioContextClass();
         this.master = this.ctx.createGain();
-        this.master.gain.value = 0.6;
-        this.master.connect(this.ctx.destination);
+        this.master.gain.value = 1;
+        if (typeof this.ctx.createDynamicsCompressor === "function") {
+          this.limiter = this.ctx.createDynamicsCompressor();
+          this.limiter.threshold.value = -9;
+          this.limiter.knee.value = 8;
+          this.limiter.ratio.value = 4;
+          this.limiter.attack.value = 0.002;
+          this.limiter.release.value = 0.12;
+          this.master.connect(this.limiter);
+          this.limiter.connect(this.ctx.destination);
+        } else {
+          this.master.connect(this.ctx.destination);
+        }
         const length = Math.floor(this.ctx.sampleRate * 0.4);
         const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
         const data = buffer.getChannelData(0);
@@ -1484,6 +1497,7 @@
       } catch (error) {
         this.ctx = null;
         this.master = null;
+        this.limiter = null;
         this.noise = null;
         return false;
       }
@@ -1549,36 +1563,36 @@
       const steps = Math.floor(Math.abs(delta) / step);
       this.lastTickPos += direction * steps * step;
       if (!this.ctx || this.ctx.state !== "running") return;
-      const pitch = 1560 + Math.random() * 360 + direction * 170;
-      this.burst({ duration: 0.022, gain: 0.1, frequency: pitch, q: 2.6 });
-      this.burst({ duration: 0.03, gain: 0.045, frequency: 520, q: 1.2 });
-      this.tone({ duration: 0.026, gain: 0.03, from: pitch * 0.42, to: pitch * 0.24, type: "triangle" });
+      const pitch = 3100 + Math.random() * 800 + direction * 260;
+      this.burst({ duration: 0.016, gain: 0.3, frequency: pitch, q: 2.4 });
+      this.burst({ duration: 0.03, gain: 0.17, frequency: 880 + Math.random() * 160, q: 1.1 });
+      this.tone({ duration: 0.034, gain: 0.11, from: 215, to: 82, type: "triangle" });
     }
 
     detent() {
       if (!this.ready()) return;
-      this.burst({ duration: 0.042, gain: 0.17, frequency: 1080, q: 1.1 });
-      this.burst({ duration: 0.036, gain: 0.075, frequency: 360, q: 1.3 });
-      this.tone({ duration: 0.055, gain: 0.07, from: 205, to: 94, type: "sine" });
-      this.tone({ duration: 0.028, gain: 0.032, from: 1850, to: 880, type: "triangle" });
+      this.burst({ duration: 0.03, gain: 0.52, frequency: 2400, q: 1.0 });
+      this.burst({ duration: 0.05, gain: 0.4, frequency: 520, q: 1.0 });
+      this.tone({ duration: 0.085, gain: 0.34, from: 230, to: 74, type: "sine" });
+      this.tone({ duration: 0.03, gain: 0.2, from: 3500, to: 1100, type: "triangle" });
     }
 
     powerOn() {
       if (!this.ready()) return;
-      this.burst({ duration: 0.036, gain: 0.2, frequency: 880, q: 0.9 });
-      this.burst({ duration: 0.032, gain: 0.09, frequency: 280, q: 1.1 });
-      this.tone({ duration: 0.1, gain: 0.16, from: 150, to: 60, type: "sine" });
-      this.tone({ duration: 0.035, gain: 0.055, from: 2300, to: 1150, type: "triangle" });
-      this.burst({ when: 0.06, duration: 0.045, gain: 0.085, frequency: 2500, q: 1.7 });
-      this.tone({ when: 0.065, duration: 0.24, gain: 0.032, from: 80, to: 98, type: "sine" });
+      this.burst({ duration: 0.014, gain: 0.58, frequency: 3100, q: 0.9 });
+      this.burst({ duration: 0.034, gain: 0.46, frequency: 1200, q: 1.0 });
+      this.tone({ duration: 0.11, gain: 0.42, from: 155, to: 56, type: "sine" });
+      this.tone({ duration: 0.03, gain: 0.2, from: 2700, to: 1250, type: "triangle" });
+      this.burst({ when: 0.07, duration: 0.05, gain: 0.26, frequency: 4200, q: 1.2 });
+      this.tone({ when: 0.07, duration: 0.34, gain: 0.14, from: 88, to: 104, type: "sine" });
     }
 
     powerOff() {
       if (!this.ready()) return;
-      this.burst({ duration: 0.034, gain: 0.17, frequency: 720, q: 0.9 });
-      this.burst({ duration: 0.03, gain: 0.08, frequency: 240, q: 1.1 });
-      this.tone({ duration: 0.085, gain: 0.15, from: 128, to: 46, type: "sine" });
-      this.tone({ duration: 0.03, gain: 0.045, from: 1750, to: 680, type: "triangle" });
+      this.burst({ duration: 0.016, gain: 0.5, frequency: 2200, q: 0.9 });
+      this.burst({ duration: 0.036, gain: 0.38, frequency: 900, q: 1.0 });
+      this.tone({ duration: 0.12, gain: 0.4, from: 138, to: 42, type: "sine" });
+      this.tone({ duration: 0.034, gain: 0.18, from: 1650, to: 600, type: "triangle" });
     }
   }
 
@@ -2060,6 +2074,13 @@
     }
   }
 
+  function clearPowerOnTimer() {
+    if (powerOnTimer) {
+      clearTimeout(powerOnTimer);
+      powerOnTimer = 0;
+    }
+  }
+
   function destroyHls() {
     if (!hlsInstance) return;
     const instance = hlsInstance;
@@ -2116,6 +2137,7 @@
 
   function loadStreamForStation(index, { autoplay = true } = {}) {
     if (!audioState.on) return;
+    clearPowerOnTimer();
     const station = STATIONS[index];
     const token = ++streamToken;
     clearStreamTimer();
@@ -2206,22 +2228,29 @@
   }
 
   function enableSound() {
+    clearPowerOnTimer();
     sfx.powerOn();
     userMuted = false;
     audioState.notice = "";
     audioState.failed = false;
     audioState.pausedForTune = false;
     audioState.on = true;
-    audioState.loading = false;
+    audioState.loading = true;
     audioState.playing = false;
-    noiseBed.enable();
-    noiseBed.setStatic(0);
-    noiseBed.setRain(state.currentRain);
-    loadStreamForStation(state.activeIndex, { autoplay: true });
+    renderAudioUI();
+    powerOnTimer = setTimeout(() => {
+      powerOnTimer = 0;
+      if (!audioState.on) return;
+      noiseBed.enable();
+      noiseBed.setStatic(0);
+      noiseBed.setRain(state.currentRain);
+      loadStreamForStation(state.activeIndex, { autoplay: true });
+    }, POWER_ON_DELAY);
   }
 
   function disableSound({ rememberMute = true } = {}) {
     sfx.powerOff();
+    clearPowerOnTimer();
     if (rememberMute) userMuted = true;
     streamToken += 1;
     clearStreamTimer();
@@ -2921,6 +2950,7 @@
         powerOn: audioState.on && !audioState.failed,
         powerFailed: audioState.failed,
         powerLoading: audioState.loading,
+        playing: audioState.playing,
         powerState: soundButton.dataset.state || "off",
         stationIndex: state.activeIndex,
         stationCount: STATIONS.length,

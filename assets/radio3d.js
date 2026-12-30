@@ -1521,6 +1521,8 @@ function boot() {
     lastPoll: 0,
     pointerRot: 0,
     pointerTarget: 0,
+    vibe: 0,
+    vibeTime: 0,
     powerKey: "",
     skin: SKIN_FALLBACK,
     loadedSkin: null,
@@ -1565,6 +1567,9 @@ function boot() {
     knobWorld: null,
     knobHit: null,
     switchWorld: null,
+    bodyBase: null,
+    speakerMesh: null,
+    speakerBase: null,
     blob: null,
     floor: null,
     cfg: null,
@@ -1752,8 +1757,13 @@ function boot() {
     refs.knobWorld = null;
     refs.knobHit = null;
     refs.switchWorld = null;
+    refs.bodyBase = null;
+    refs.speakerMesh = null;
+    refs.speakerBase = null;
     refs.cfg = null;
     state.powerKey = "";
+    state.vibe = 0;
+    state.vibeTime = 0;
     resetLive();
   }
 
@@ -1833,6 +1843,14 @@ function boot() {
     model = gltf.scene;
     model.updateMatrixWorld(true);
     scene.add(model);
+    refs.bodyBase = {
+      x: model.position.x,
+      y: model.position.y,
+      z: model.position.z,
+      rx: model.rotation.x,
+      ry: model.rotation.y,
+      rz: model.rotation.z
+    };
     const byName = new Map();
     const meshes = [];
     let totalVerts = 0;
@@ -1985,6 +2003,11 @@ function boot() {
 
     refs.knobTargets = meshes.filter((mesh) => mesh.name.startsWith("knob_"));
     refs.switchTargets = Array.from(SWITCH_NAMES).map((name) => byName.get(name)).filter(Boolean);
+    const speakerMesh = byName.get("speaker_cloth") || byName.get("speaker_orb");
+    if (speakerMesh) {
+      refs.speakerMesh = speakerMesh;
+      refs.speakerBase = speakerMesh.position.clone();
+    }
 
     // 以旋钮罩中心为轴，指针绕 Z 旋转
     const roseMesh = byName.get("knob_rose") || byName.get("knob_grip");
@@ -2090,7 +2113,7 @@ function boot() {
     if (loading) loading.textContent = "";
     canvas.setAttribute(
       "aria-label",
-      `${cfg.label}收音机 3D 模型。拖动空白处旋转，拖动旋钮换台，点击电源开关或按空格开机，滚轮或加减号缩放，方向键旋转视角`
+      `${cfg.label}收音机 3D 模型。拖动空白处旋转，拖动旋钮换台，点击电源开关或按空格开机，滚轮或加减号缩放，上下方向键调整俯仰，左右方向键切换电台`
     );
     resize();
     if (state.on) startLoop();
@@ -2224,6 +2247,38 @@ function boot() {
     cancelAnimationFrame(state.raf);
   }
 
+  function advanceVibration(dt) {
+    const sounding = document.getElementById("console")?.classList.contains("is-playing") === true;
+    const target = sounding ? 1 : 0;
+    const previous = state.vibe;
+    if (target === 0 && previous === 0) return;
+    state.vibe += (target - state.vibe) * (1 - Math.exp(-dt * (target > state.vibe ? 11 : 7)));
+    if (target === 0 && state.vibe < 0.002) state.vibe = 0;
+    if (state.vibe > 0) state.vibeTime += dt;
+    const amp = state.vibe;
+    const t = state.vibeTime;
+    const body = refs.bodyBase;
+    if (model && body) {
+      const shakeX = (Math.sin(t * 47.3) * 0.58 + Math.sin(t * 71.9 + 1.3) * 0.42) * 0.0009 * amp;
+      const shakeY = (Math.sin(t * 53.1 + 0.7) * 0.55 + Math.sin(t * 37.7 + 2.4) * 0.45) * 0.00075 * amp;
+      const shakeZ = Math.sin(t * 61.4 + 0.2) * 0.00055 * amp;
+      model.position.set(body.x + shakeX, body.y + shakeY, body.z + shakeZ);
+      model.rotation.x = body.rx + Math.sin(t * 43.6 + 0.4) * 0.0007 * amp;
+      model.rotation.y = body.ry + Math.sin(t * 57.8 + 1.1) * 0.0006 * amp;
+      model.rotation.z = body.rz + Math.sin(t * 39.9) * 0.0008 * amp;
+    }
+    const speaker = refs.speakerMesh;
+    const speakerBase = refs.speakerBase;
+    if (speaker && speakerBase) {
+      const thump = Math.sin(t * 97) * 0.62 + Math.sin(t * 63 + 0.9) * 0.38;
+      speaker.position.set(
+        speakerBase.x + Math.sin(t * 121 + 1.7) * 0.00035 * amp,
+        speakerBase.y + Math.sin(t * 83 + 0.5) * 0.00045 * amp,
+        speakerBase.z + thump * 0.0022 * amp
+      );
+    }
+  }
+
   function tick(now) {
     if (!state.running) return;
     state.raf = requestAnimationFrame(tick);
@@ -2234,6 +2289,8 @@ function boot() {
       state.lastPoll = now;
       refreshTextures();
     }
+    syncPower();
+    advanceVibration(dt);
     const ease = 1 - Math.exp(-dt * 8.5);
     view.az += (view.taz - view.az) * ease;
     view.pol += (view.tpol - view.pol) * ease;
@@ -2314,6 +2371,7 @@ function boot() {
     if (toggleLabel) toggleLabel.textContent = "返回 2D";
     requestAnimationFrame(() => {
       resize();
+      canvas.focus({ preventScroll: true });
       const skin = targetSkin();
       if (!renderer) {
         if (!state.loading) init();
@@ -2548,9 +2606,13 @@ function boot() {
       syncPower();
       return;
     }
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      window.NightRadio?.stepStation?.(event.key === "ArrowRight" ? 1 : -1);
+      syncPower();
+      return;
+    }
     const actions = {
-      ArrowLeft: () => (view.taz -= 0.13),
-      ArrowRight: () => (view.taz += 0.13),
       ArrowUp: () => (view.tpol = clamp(view.tpol - 0.07, POL_MIN, POL_MAX)),
       ArrowDown: () => (view.tpol = clamp(view.tpol + 0.07, POL_MIN, POL_MAX)),
       "+": () => (view.tzoom = clamp(view.tzoom * 0.9, ZOOM_MIN, ZOOM_MAX)),
@@ -2564,6 +2626,17 @@ function boot() {
     event.preventDefault();
     action();
     view.lastInput = performance.now();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (!state.on || event.defaultPrevented) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target && target.closest("input, textarea, select, [contenteditable='true']")) return;
+    event.preventDefault();
+    window.NightRadio?.stepStation?.(event.key === "ArrowRight" ? 1 : -1);
+    syncPower();
   });
 
   fullscreenBtn?.addEventListener("click", () => {
@@ -2610,6 +2683,9 @@ function boot() {
         leverTravel: refs.leverTravel,
         signalEmissive: refs.signalMat?.emissiveIntensity ?? 0,
         pointerRot: state.pointerRot,
+        vibe: state.vibe,
+        speakerZ: refs.speakerMesh?.position.z ?? 0,
+        bodyZ: model?.position.z ?? 0,
         view: { az: view.az, pol: view.pol, zoom: view.zoom }
       };
     }
