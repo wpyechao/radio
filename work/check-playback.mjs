@@ -141,7 +141,7 @@ try {
     station: window.NightRadio.getState().station,
     az: window.Radio3D.getState().view.az
   }));
-  expect("3d ArrowRight switches to next station", st1.stationIndex === st0.stationIndex + 1 && st1.station.includes("佛山"), JSON.stringify({ st0, st1 }));
+  expect("3d ArrowRight switches to next station", st1.stationIndex === st0.stationIndex + 1 && st1.station.includes("动感101"), JSON.stringify({ st0, st1 }));
   expect("3d ArrowRight does not orbit the camera", Math.abs(st1.az - st0.az) < 0.002, JSON.stringify({ st0, st1 }));
 
   await pressKey(tab, "ArrowLeft", "ArrowLeft", 37);

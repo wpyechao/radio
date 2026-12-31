@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0b0806">
-  <meta name="description" content="一张页面八台年代收音机：从 1926 到 2024，拧动旋钮收听 25 路真实电台、当地月相、凌晨时间与雨。">
+  <meta name="description" content="一张页面八台年代收音机：从 1926 到 2024，拧动旋钮收听 26 路真实电台、当地月相、凌晨时间与雨。">
   <title>全球深夜电台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232a160c'/%3E%3Ccircle cx='32' cy='32' r='17' fill='%23d9b77d'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%232a160c'/%3E%3C/svg%3E">
   <script>
@@ -107,6 +107,25 @@
     </nav>
 
     <div class="view-dock" id="viewDock">
+      <div class="sleep-dock" id="sleepDock">
+        <button class="view-toggle sleep-toggle" id="sleepToggle" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="sleepPanel" aria-label="睡眠定时器">
+          <svg class="sleep-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.3A8.6 8.6 0 1 1 9.7 3.6a7 7 0 0 0 10.7 10.7z"/></svg>
+          <span class="view-toggle-label sleep-label" id="sleepLabel">睡眠</span>
+        </button>
+        <div class="sleep-panel" id="sleepPanel" role="region" aria-label="睡眠定时器" hidden>
+          <div class="sleep-panel-head">
+            <span class="sleep-panel-title">睡眠定时</span>
+            <span class="sleep-remaining" id="sleepRemaining">未开启</span>
+          </div>
+          <div class="sleep-options" role="group" aria-label="选择自动关机时长">
+            <button class="sleep-option" type="button" data-sleep-minutes="30" aria-pressed="false"><strong>30</strong><span>分钟</span></button>
+            <button class="sleep-option" type="button" data-sleep-minutes="60" aria-pressed="false"><strong>60</strong><span>分钟</span></button>
+            <button class="sleep-option" type="button" data-sleep-minutes="90" aria-pressed="false"><strong>90</strong><span>分钟</span></button>
+          </div>
+          <button class="sleep-cancel" id="sleepCancel" type="button" hidden>取消定时</button>
+          <p class="sleep-note">到点前 10 秒渐弱，随后自动关机</p>
+        </div>
+      </div>
       <button class="view-toggle fav-toggle" id="favToggle" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="favPanel">
         <svg class="fav-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.84 5.75 6.35.92-4.6 4.48 1.09 6.32L12 17.29l-5.68 2.98 1.09-6.32-4.6-4.48 6.35-.92L12 2.8z"/></svg>
         <span class="view-toggle-label">收藏</span>
@@ -329,6 +348,7 @@
     <div class="sr-only" aria-live="polite">
       <span id="streamState"></span>
       <span id="streamNote"></span>
+      <span id="sleepStatus"></span>
     </div>
 
     <audio id="radioAudio" preload="none" playsinline></audio>

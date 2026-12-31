@@ -39,11 +39,11 @@ async function shot(tab, name) {
 }
 
 const WEATHER_SEED = `try {
-  const data = Array.from({ length: 25 }, () => ({
+  const data = Array.from({ length: 26 }, () => ({
     temp: 15, code: 0, isDay: null, precip: 0, rain: 0, showers: 0, cloud: 20, wind: 3, utcOffset: 0
   }));
-  data[2] = { temp: 16, code: 63, isDay: null, precip: 1.8, rain: 0.85, showers: 0, cloud: 95, wind: 8, utcOffset: 28800 };
-  window.localStorage.setItem("night-radio:weather:v3", JSON.stringify({ savedAt: Date.now(), data }));
+  data[8] = { temp: 16, code: 63, isDay: null, precip: 1.8, rain: 0.85, showers: 0, cloud: 95, wind: 8, utcOffset: 28800 };
+  window.localStorage.setItem("night-radio:weather:v4", JSON.stringify({ savedAt: Date.now(), data }));
 } catch (_) {}`;
 
 async function navigate(tab, url) {
@@ -207,7 +207,7 @@ try {
   // ---- 7. Overrides survive station change, live/auto restore the real data ----
   await clickChip(tab, "storm");
   await clickDay(tab, "day");
-  await tab.evaluate(() => window.NightRadio.stepStation(1));
+  await tab.evaluate(() => window.NightRadio.stepStation(3));
   await sleep(500);
   v = await readView(tab);
   expect("override follows station change", v.city !== "上海" && v.rainPage === "true" && v.desc === "雷雨" && v.weatherOverride === "storm" && v.dayPage === "day" && v.dayOverride === "day" && v.scene.kind === "storm" && v.stage.kind === "storm", JSON.stringify({ city: v.city, desc: v.desc, dayPage: v.dayPage, scene: v.scene.kind }));
@@ -218,7 +218,7 @@ try {
     v.city !== "上海" && v.rainPage === "false" && v.desc === "晴" && v.temp === "15°" && v.weatherOverride === "live" && v.dayPage === "day" && v.dayOverride === "day" && v.scene.kind === "clear",
     JSON.stringify({ city: v.city, rain: v.rainPage, desc: v.desc, temp: v.temp, weatherOverride: v.weatherOverride, dayPage: v.dayPage, scene: v.scene.kind })
   );
-  const cacheIntact = await tab.evaluate(() => JSON.parse(localStorage.getItem("night-radio:weather:v3")).data[2].code);
+  const cacheIntact = await tab.evaluate(() => JSON.parse(localStorage.getItem("night-radio:weather:v4")).data[8].code);
   expect("overrides never rewrite the real weather cache", cacheIntact === 63, String(cacheIntact));
   await clickDay(tab, "auto");
   v = await readView(tab);

@@ -38,14 +38,16 @@ async function shot(tab, name) {
   writeFileSync(path.resolve(import.meta.dirname, "3d", `${name}.png`), Buffer.from(image.data, "base64"));
 }
 
-const stationPos = (index) => ((3.45 + 0.35 * index) - 3) / 9;
+const STATION_COUNT = 26;
+const FREQ_STEP = (11.85 - 3.45) / (STATION_COUNT - 1);
+const stationPos = (index) => ((3.45 + FREQ_STEP * index) - 3) / 9;
 
 const WEATHER_SEED = `try {
-  const data = Array.from({ length: 25 }, () => ({
+  const data = Array.from({ length: 26 }, () => ({
     temp: 15, code: 0, isDay: 0, precip: 0, rain: 0, showers: 0, cloud: 20, wind: 3, utcOffset: 0
   }));
-  data[2] = { temp: 16, code: 63, isDay: 0, precip: 1.8, rain: 0.85, showers: 0, cloud: 95, wind: 8, utcOffset: 28800 };
-  window.localStorage.setItem("night-radio:weather:v3", JSON.stringify({ savedAt: Date.now(), data }));
+  data[8] = { temp: 16, code: 63, isDay: 0, precip: 1.8, rain: 0.85, showers: 0, cloud: 95, wind: 8, utcOffset: 28800 };
+  window.localStorage.setItem("night-radio:weather:v4", JSON.stringify({ savedAt: Date.now(), data }));
 } catch (_) {}`;
 
 async function navigate(tab, url) {
@@ -132,10 +134,13 @@ try {
   await shot(tab, "tuning-rain-on-golden");
 
   // ---- 2. Real tuning sweep ----
-  const pos2 = stationPos(2);
-  const pos3 = stationPos(3);
-  const mid23 = (pos2 + pos3) / 2;
-  await tab.evaluate((pos) => window.NightRadio.tunePreview(pos), mid23);
+  const currentIndex = await tab.evaluate(() => window.NightRadio.getState().stationIndex);
+  const nextIndex = currentIndex + 1;
+  await tab.evaluate((index) => { window.__tuningCheckNext = index; }, nextIndex);
+  const posFrom = stationPos(currentIndex);
+  const posTo = stationPos(nextIndex);
+  const midNext = (posFrom + posTo) / 2;
+  await tab.evaluate((pos) => window.NightRadio.tunePreview(pos), midNext);
   await sleep(260);
   const gapState = await readState(tab);
   expect(
@@ -166,7 +171,7 @@ try {
   );
   await shot(tab, "tuning-sweep-gap");
 
-  await tab.evaluate((pos) => window.NightRadio.tunePreview(pos), pos3 - 0.004);
+  await tab.evaluate((pos) => window.NightRadio.tunePreview(pos), posTo - 0.004);
   await sleep(220);
   const lockPreview = await readState(tab);
   const shownName = await tab.evaluate(() => document.getElementById("stationName").textContent);
@@ -174,35 +179,35 @@ try {
     "approaching a station fades hiss/whistle and previews that station",
     lockPreview.nr.dragging === true && lockPreview.nr.searching === false
       && lockPreview.nr.tune.staticLevel < 1e-6 && lockPreview.nr.tune.whistleLevel < 1e-6
-      && lockPreview.nr.stationIndex === 2 && lockPreview.nr.station.includes("上海")
-      && shownName.includes("佛山"),
+      && lockPreview.nr.stationIndex === currentIndex && lockPreview.nr.station.includes("上海")
+      && shownName.includes("动感101"),
     JSON.stringify({ dragging: lockPreview.nr.dragging, searching: lockPreview.nr.searching, tune: lockPreview.nr.tune, stationIndex: lockPreview.nr.stationIndex, shownName })
   );
 
-  await tab.evaluate((pos) => window.NightRadio.tuneCommit(pos), pos3 - 0.004);
+  await tab.evaluate((pos) => window.NightRadio.tuneCommit(pos), posTo - 0.004);
   await sleep(120);
   const committedLoading = await tab.evaluate(() => window.NightRadio.getState());
   expect(
     "tuneCommit switches station and clears tuning audio",
-    committedLoading.stationIndex === 3 && committedLoading.dragging === false && committedLoading.searching === false
+    committedLoading.stationIndex === nextIndex && committedLoading.dragging === false && committedLoading.searching === false
       && committedLoading.tune.whistleLevel < 1e-6,
     JSON.stringify({ index: committedLoading.stationIndex, dragging: committedLoading.dragging, searching: committedLoading.searching, tune: committedLoading.tune, station: committedLoading.station })
   );
-  const foshanPlaying = await waitFor(tab, () => window.NightRadio.getState().playing === true && window.NightRadio.getState().stationIndex === 3, 18000, 100);
+  const nextPlaying = await waitFor(tab, () => window.NightRadio.getState().playing === true && window.NightRadio.getState().stationIndex === window.__tuningCheckNext, 18000, 100);
   await sleep(700);
   const afterCommit = await readState(tab);
   expect(
     "new station fades back in with clean locked meter",
-    foshanPlaying && afterCommit.nr.station.includes("佛山") && afterCommit.nr.streamGain > 0.6
+    nextPlaying && afterCommit.nr.station.includes("动感101") && afterCommit.nr.streamGain > 0.6
       && afterCommit.nr.tune.staticLevel < 1e-6 && afterCommit.nr.tune.whistleLevel < 1e-6
       && afterCommit.nr.signalMode === "live",
     JSON.stringify({ playing: afterCommit.nr.playing, station: afterCommit.nr.station, gain: afterCommit.nr.streamGain, tune: afterCommit.nr.tune, mode: afterCommit.nr.signalMode })
   );
 
   // same-station release must not reload or drop playback
-  await tab.evaluate((pos) => window.NightRadio.tunePreview(pos), pos3);
+  await tab.evaluate((pos) => window.NightRadio.tunePreview(pos), posTo);
   await sleep(160);
-  await tab.evaluate((pos) => window.NightRadio.tuneCommit(pos), pos3);
+  await tab.evaluate((pos) => window.NightRadio.tuneCommit(pos), posTo);
   const sameHold = [];
   for (let i = 0; i < 6; i += 1) {
     sameHold.push(await tab.evaluate(() => {
@@ -215,7 +220,7 @@ try {
   const sameEnd = await tab.evaluate(() => window.NightRadio.getState());
   expect(
     "releasing on the same station keeps playing and restores gain",
-    sameHold.every((s) => s.playing && !s.dragging) && sameEnd.streamGain > 0.65 && sameEnd.stationIndex === 3,
+    sameHold.every((s) => s.playing && !s.dragging) && sameEnd.streamGain > 0.65 && sameEnd.stationIndex === nextIndex,
     JSON.stringify({ sameHold, gain: sameEnd.streamGain, index: sameEnd.stationIndex })
   );
 
@@ -225,7 +230,7 @@ try {
   const stepMid = await readState(tab);
   expect(
     "step tuning animates dial with sweep noise/whistle",
-    stepMid.nr.stationIndex === 4 && (stepMid.nr.tune.staticLevel > 0.08 || stepMid.nr.tune.whistleLevel > 0.002),
+    stepMid.nr.stationIndex === nextIndex + 1 && (stepMid.nr.tune.staticLevel > 0.08 || stepMid.nr.tune.whistleLevel > 0.002),
     JSON.stringify({ index: stepMid.nr.stationIndex, tune: stepMid.nr.tune })
   );
   await sleep(1400);

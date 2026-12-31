@@ -1,11 +1,11 @@
 # HANDOFF · 全球深夜电台（radio）
 
-> 状态快照：2026-12-31，线上提交 `a61e8b1`（已提交 + 推送 + 部署，工作区干净）：禁止浏览器整页双指缩放（viewport `maximum-scale=1, user-scalable=no` + `html/body touch-action: pan-x pan-y` + `app.js` 拦 iOS `gesture*` 事件；canvas 模型双指缩放保留）。其上 `46547e7`：移动端竖屏清晰度提升（高 DPR 按预算跑 3x、低端机静态降档、掉帧自动退档、舞台两层与屏幕贴图升分辨率）+ 手机端（≤720px）底部左右切台键；`e531ec6`：真实扫台 / 音频驱动信号柱 / 电子管预热 / 啸叫·雨底噪·信号柱配色优化 / 5 台信号柱几何修复 / 音量锁 0.68 / 常驻天气昼夜面板（8 项，“雨”= drizzle，机顶溅水加强） / 2D 舞台 + 机身前前景层 + 3D 屏幕天气 + 直接光与闪电联动；雨夜冷光已移除、`envIntensity` 恒 0.68；小雪机顶积雪两版尝试后已整块回滚。详细约定、材质参数与验证脚本见 `AGENTS.md` / `README.md`。
+> 状态快照：2026-12-31，线上运行 `a61e8b1`（已提交 + 推送 + 部署）。本地新增待用户验证（未提交）：新增浙江城市之声 FM107（`zj-city`，26 路 / 国内 12 路）并按城市分组重排（`CITY_GROUP_ORDER`，国内拼音 + 海外按大洲/城市拼音，`initialIndex` 改为按 id 查 `shanghai`，`WEATHER_KEY` 升 `v4`）；右上睡眠定时器（30/60/90 分钟，最后 10 秒渐弱关机）+ Media Session（锁屏/通知栏曲目信息与播放/暂停/上下台，不走 PWA）。线上已有历史：禁止浏览器整页双指缩放（viewport `maximum-scale=1, user-scalable=no` + `html/body touch-action: pan-x pan-y` + `app.js` 拦 iOS `gesture*` 事件；canvas 模型双指缩放保留）；`46547e7` 移动端竖屏清晰度提升（高 DPR 按预算跑 3x、低端机静态降档、掉帧自动退档、舞台两层与屏幕贴图升分辨率）+ 手机端（≤720px）底部左右切台键；`e531ec6` 真实扫台 / 音频驱动信号柱 / 电子管预热 / 啸叫·雨底噪·信号柱配色优化 / 5 台信号柱几何修复 / 音量锁 0.68 / 常驻天气昼夜面板（8 项，“雨”= drizzle，机顶溅水加强） / 2D 舞台 + 机身前前景层 + 3D 屏幕天气 + 直接光与闪电联动；雨夜冷光已移除、`envIntensity` 恒 0.68；小雪机顶积雪两版尝试后已整块回滚。详细约定、材质参数与验证脚本见 `AGENTS.md` / `README.md`。
 
 ## 定位
 
 - 纯静态单页，无构建、无框架；用户可见界面只有全屏 3D 机身。
-- 8 套年代皮肤（1926–2024）、25 路网络电台（11 路国内）、收藏面板、实时天气/月相、常驻天气/昼夜面板（8 天气 + 自动/白天/夜晚，默认实时+自动）、2D 舞台天气（背景天空+机身前前景雨雪/机顶溅水/闪电）、3D 屏幕天气、3D 直接光随天气联动、拟物音效、快捷键、3D 播放轻弹、真实扫台（随机化啸叫/底噪/邻台预听）、音频驱动 SIGNAL 柱（每皮肤专属高对比色 + 阶梯点亮）、按年代区分的电子管预热。
+- 8 套年代皮肤（1926–2024）、26 路网络电台（12 路国内，按城市分组排序）、收藏面板、睡眠定时器（右上 `[睡眠][收藏]`，30/60/90 分钟倒计时 + 最后 10 秒渐弱自动关机）、Media Session 锁屏/通知栏控制（非 PWA，封面 `assets/media-art.png`）、实时天气/月相、常驻天气/昼夜面板（8 天气 + 自动/白天/夜晚，默认实时+自动）、2D 舞台天气（背景天空+机身前前景雨雪/机顶溅水/闪电）、3D 屏幕天气、3D 直接光随天气联动、拟物音效、快捷键、3D 播放轻弹、真实扫台（随机化啸叫/底噪/邻台预听）、音频驱动 SIGNAL 柱（每皮肤专属高对比色 + 阶梯点亮）、按年代区分的电子管预热。
 
 ## 入口与架构
 
@@ -16,7 +16,8 @@
 - 外部 CDN：Three.js 0.169.0、hls.js 1.7.5 均走 `https://registry.npmmirror.com/...`。
 - 运行时 API：`window.NightRadio`（`getState/togglePower/setPower/stepStation/tunePreview/tuneCommit/getScene`）；`window.Radio3D`（`show/resetView/locate/getState/getScreenMetrics`）；`window.StageWeather`（`setMood/getFlash/getState`）。
 - 交互：方向键 `←/→` 切电台、`↑/↓` 俯仰、`Home/0` 复位、空格开关机；拖 `knob_*` 调台（松手才切台，同台不重载），点 `switch_plate|switch_well|switch_lever` 开关机；空白拖动旋转、滚轮/双指缩放；**手机端（≤720px）底部居中有一对左右切台键** `.radio3d-step`（`#radio3dPrev/#radio3dNext`，click → `NightRadio.stepStation(∓1)`，桌面隐藏，皮肤强调色 `--step-accent`）。
-- API：`NightRadio.getState()` 含 `signalLevel/signalMode/streamTapped/streamGain/streamGainTarget/tapState/tapRms/tapPaused/tune{...}`，另有 `programGain/weatherOverride/dayOverride/scene`；`Radio3D.getState()` 含 `signalLevel/signalTarget/powerLevel/powerElapsed/warmup/warmupStyle/envIntensity/pixelRatio/ratioCap/shadowSize/perfDrops/lowEnd/coarse/dialEmissive/nightEmissive/leverEmissive/weatherLight{wet,cool,keyI,fillI,rimI,hemiI,flash,exposure}/screenBox/screenMood`（雨夜冷光已移除，`envIntensity` 恒 0.68）。
+- API：`NightRadio.getState()` 含 `signalLevel/signalMode/streamTapped/streamGain/streamGainTarget/tapState/tapRms/tapPaused/tune{...}`，另有 `programGain/outputGain/sleepTimer{active,minutes,remainingMs,fading}/sleepDuck/mediaSession{supported,title,playbackState}/weatherOverride/dayOverride/scene`；`Radio3D.getState()` 含 `signalLevel/signalTarget/powerLevel/powerElapsed/warmup/warmupStyle/envIntensity/pixelRatio/ratioCap/shadowSize/perfDrops/lowEnd/coarse/dialEmissive/nightEmissive/leverEmissive/weatherLight{wet,cool,keyI,fillI,rimI,hemiI,flash,exposure}/screenBox/screenMood`（雨夜冷光已移除，`envIntensity` 恒 0.68）。
+- 睡眠 / Media Session：右上 `#viewDock` 内 `[睡眠][收藏]`，`#sleepToggle/#sleepPanel/#sleepCancel/#sleepLabel/#sleepRemaining/#sleepStatus`；30/60/90 分钟 `startSleepTimer()`，200ms interval，最后 10 秒 `sleepDuck=(remaining/10000)^1.5` 同时压节目与 `NoiseBed`，到点 `finishSleepTimer()` 调 `disableSound({rememberMute:false})` 并在 `streamNote` 提示「睡眠定时已到 · 已自动关机」；手动关机/流失败会 `cancelSleepTimer()`，取消与过期后 `sleepDuck` 回 1。Media Session 独立于 PWA：`setupMediaSession()` 注册 play/pause/stop/previoustrack/nexttrack，`syncMediaSession()` 跟着 `renderAudioUI()` 同步 metadata 与 `playbackState`。回归 `node work/check-sleep.mjs`。
 - 移动端清晰度：`radio3d.js` 的 `pixelRatioFor` 按像素预算给 WebGL 分辨率（普通设备 `min(dpr,3,sqrt(650 万/(w*h)))`，390×844@3x → 3.0/1170×2532；低端机内存≤3GB 或核数≤2 → 预算 260 万、上限 2.0），`resize()` 每次重算；粗指针/低端机阴影贴图 1024，其余 2048；`watchPerf` 在 2.4s 预热后统计 48 帧，均值 >29ms 就 ×0.8 退档并写入 `ratioCap`（最低 1.0，`perfDrops` 计数）；`stage.js` 背景 `min(dpr,2,sqrt(320 万/(w*h)))`、前景 `min(dpr,2,sqrt(200 万/(w*h)))`（390×844@3x 两层都 780×1688）；`night_glass` 贴图 960×672（逻辑坐标仍 640×448，`paintNight` 用 `setTransform(canvas.width/640)`）。
 - 天气/昼夜面板（**常驻**，无 `?test=true` 门槛）：左上角皮肤按钮下方一排芯片——天气 `实时/晴/多云/阴/雾/雨/雷雨/小雪` + 分隔线 + 昼夜 `自动/白天/夜晚`。默认 `实时 + 自动`；手动覆盖存 `state.weatherOverride/dayOverride`，切台保持、点回 `实时/自动` 才释放；覆盖不写查询结果和缓存。“雨”= `drizzle` preset（code 61、rain 0.3），`label` 字段覆盖展示文案；中雨/大雨 preset 已删，实时天气仍按 `WEATHER_CODES` 原始标签显示。回归 `node work/check-weather-lab.mjs`。
 - 舞台/前景/灯光：`#stageSky`（z 0，背景）在 `#radio3dCanvas`（z 1，透明）之下，`#stageFx`（z 1，DOM 紧随 canvas 后、`pointer-events:none`）在机身之前画前景雨/雪/雾/尘、机顶溅水（`Radio3D.getScreenMetrics()` 的机身屏幕 AABB 顶边）与闪电。`applyAppearance()` 用 `live.mood` 调 `keyLight/fillLight/rimLight/hemiLight/dialGlow` 并在闪电时同步爆亮 + 提 `toneMappingExposure`；`scene.environmentIntensity` 恒为 `0.68`。回归 `node work/check-stage.mjs`。
@@ -24,7 +25,7 @@
 ## 当前状态
 
 - 线上：<https://radio.impyc.cn/>，已同步 `a61e8b1`（2026-12-31 部署，`git archive` 已排除 `assets/models/*.glb` 原始导出，只传 `.glb.js`）；HTTPS 200、gzip、`Cache-Control: no-cache` 正常，`index.html` 含 `user-scalable=no`、`styles.css` 含 `touch-action: pan-x pan-y`、`app.js` 含 `gesturestart`，线上标记校验通过。
-- 本地回归全绿（改动后）：`check-tuning`、`check-weather-lab`、`check-stage`（新增）、`check-3d`、`check-file`（8 套 `file://`）、`check-favorites`、`check-skins`、`audit-models`（含信号柱新规则）、`measure golden`。
+- 本地回归全绿（2026-12-31，加台 + 城市分组重排后串行跑完）：`check-favorites`（26 路断言）、`check-sleep`、`check-weather-lab`、`measure golden`、`check-tuning`、`check-playback`、`check-3d`、`check-stage`、`check-file`（8 套 `file://`）、`check-skins`、`check-input`、`audit-models`；另实测 `zj-city`（浙江城市之声 FM107）与 `zj-music`（浙江音乐调频 968）均 `playing=true`、`streamTapped=true`、`signalMode=live`。
 - 本轮改动：真实扫台、音频驱动信号柱、电子管预热；啸叫随机化（双正弦拍频 + 谐波 + 气流噪 + 随机停顿/漂移）、雨底噪 0.058→0.02、信号柱每皮肤专属配色 + `aBarTh` 阶梯点亮、移除雨夜冷光；5 台（gothic/golden/space/clear/neon）信号柱穿模/越界修复并重导 GLB；修复三个 AudioContext 导致 HLS 流请求延迟（共享后 ~190ms）与同台松手重载；锁台增益 0.84→0.68；天气/昼夜面板常驻；`assets/stage.js` 舞台 + 前景层 + 3D 屏幕天气 + 直接光/闪电联动；天气面板 10→8 项并“雨”档机顶溅水加强；小雪机顶积雪两版实现（2D 凸包 / 3D 上表面 shell）均因观感不达标整块移除，代码与文档已清干净。
 
 ## 线上部署
@@ -60,6 +61,9 @@ Remove-Item -LiteralPath work/radio-site.tar.gz
 - `NON_TAP_HOSTS`（`stream.utvarpsaga.is`、`stream0.wfmu.org`）无 CORS，不能 `createMediaElementSource`，走原生 `<audio>` + `estimate` 信号电平；新增电台若实测无 `Access-Control-Allow-Origin` 要加进来。
 - 信号柱 3D 着色器按 `signal_bars` 几何 y 包围盒算 `uBarMinY/uBarSpan`，5 根柱逐柱用 `aBarTh`（顶点属性，按各自高度档位）阶梯点亮，别退回整柱扫光；每皮肤颜色取 `MODELS[skin].signalColor`；开机验收等 `powerLevel` 到位，不要只等状态切换。改信号柱几何后必须跑 `audit-models`（四角落在安装面三角轮廓内、≥0.8mm 凸出、开关 ≥2mm、螺丝/铆钉 ≥1.5mm、按三角面算距）。
 - 天气/灯光：`scene.environmentIntensity` 必须恒 0.68（`check-tuning` 断言），天气只调直接光；`stageFx` 在 DOM 里必须紧跟 `#radio3dCanvas` 且 `pointer-events:none`，否则会挡 3D 拖拽/点击；`check-stage` 会等一次闪电（≤8s）校验 `StageWeather.getFlash()` 与 `weatherLight` 同步。
+- 睡眠定时：`sleepDuck` 只能在取消/过期/重新设置时回 1，`NoiseBed.disable()` 也重置 `duck=1`，否则下次开机静音；`cancelSleepTimer()` 必须先于 `disableSound()`（流失败分支手动调用）；`check-sleep` 用覆盖 `Date.now` 模拟最后 10 秒与到点，勿改成等待真 30 分钟。
+- Media Session：Chrome/Edge/Android 原生支持；iOS Safari 的支持度取决于系统版本（曲目信息基本可用，锁屏上下台不一定有按钮）。不要为此引入 PWA/manifest/Service Worker；`assets/media-art.png` 是封面，部署时随 `assets/` 上传。
+- 电台排序：`STATIONS` 是 `ORDERED_STATIONS`（按 `CITY_GROUP_ORDER` 稳定排序）再映射 `freq`，不是 `RAW_STATIONS` 原顺序；`initialIndex` 按 `id="shanghai"` 查（当前索引 8），加城/改序后同步检查 `WEATHER_KEY` 版本（当前 `v4`）、`index.html` meta、README 与测试里的天气 mock 索引/步长。
 
 ## 待办
 

@@ -9,7 +9,7 @@
   const LOCK_MHZ = 0.065;
   const MAGNET_MHZ = 0.11;
   const WEATHER_TTL = 15 * 60 * 1000;
-  const WEATHER_KEY = "night-radio:weather:v3";
+  const WEATHER_KEY = "night-radio:weather:v4";
   const FAV_KEY = "night-radio:favorites:v1";
   const SKIN_KEY = "night-radio:skin";
   const SKIN_ORDER = ["gothic", "golden", "seafoam", "space", "neon", "clear", "alu", "prism"];
@@ -229,6 +229,24 @@
       sky: ["#0b1721", "#223642"],
       glow: "#d2b78a",
       seed: 25
+    },
+    {
+      id: "zj-city",
+      code: "107",
+      city: "杭州",
+      cityEn: "HANGZHOU",
+      region: "浙江 · 中国",
+      station: "浙江城市之声 FM107",
+      genre: "城市交通与音乐陪伴",
+      lat: 30.2741,
+      lon: 120.1551,
+      tz: "Asia/Shanghai",
+      stream: "https://ali-m-l.cztv.com/channels/lantian/fm107/128k.m3u8",
+      codec: "AAC",
+      bitrate: 128,
+      sky: ["#1b141f", "#3a2a3c"],
+      glow: "#e6a27a",
+      seed: 26
     },
     {
       id: "reykjavik",
@@ -484,8 +502,24 @@
     }
   ];
 
-  const FREQ_STEP = (FREQ_END - FREQ_START) / (RAW_STATIONS.length - 1);
-  const STATIONS = RAW_STATIONS.map((station, index) => ({
+  // 按城市分组：国内城市在前（拼音序），海外按大洲顺序（亚洲→欧洲→非洲→大洋洲→北美→南美），
+  // 同城台保持 RAW_STATIONS 中的相对顺序；新城市未列入时自动排到末尾。
+  const CITY_GROUP_ORDER = [
+    "北京", "佛山", "广州", "杭州", "上海", "深圳",
+    "孟买", "湘南",
+    "巴黎", "雷克雅未克", "伦敦",
+    "开普敦", "拉各斯",
+    "奥克兰", "悉尼",
+    "洛杉矶", "纽约", "檀香山",
+    "布宜诺斯艾利斯", "圣保罗"
+  ];
+  const ORDERED_STATIONS = RAW_STATIONS.slice().sort((a, b) => {
+    const orderA = CITY_GROUP_ORDER.indexOf(a.city);
+    const orderB = CITY_GROUP_ORDER.indexOf(b.city);
+    return (orderA < 0 ? CITY_GROUP_ORDER.length : orderA) - (orderB < 0 ? CITY_GROUP_ORDER.length : orderB);
+  });
+  const FREQ_STEP = (FREQ_END - FREQ_START) / (ORDERED_STATIONS.length - 1);
+  const STATIONS = ORDERED_STATIONS.map((station, index) => ({
     ...station,
     freq: Number((FREQ_START + index * FREQ_STEP).toFixed(2))
   }));
@@ -551,6 +585,9 @@
     snow: { cloud: 0.9, rain: 0, snow: 0.62, fog: 0.12, storm: 0 }
   };
   const PROGRAM_GAIN = 0.68;
+  const SLEEP_OPTIONS = [30, 60, 90];
+  const SLEEP_FADE_MS = 10000;
+  const SLEEP_TICK_MS = 200;
 
   const $ = (id) => document.getElementById(id);
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -799,12 +836,22 @@
   const favCurrentLabel = $("favCurrentLabel");
   const favCurrentMini = $("favCurrentMini");
   const weatherLab = $("weatherLab");
+  const sleepDock = $("sleepDock");
+  const sleepToggle = $("sleepToggle");
+  const sleepPanel = $("sleepPanel");
+  const sleepLabel = $("sleepLabel");
+  const sleepRemaining = $("sleepRemaining");
+  const sleepOptions = Array.from(document.querySelectorAll(".sleep-option"));
+  const sleepCancel = $("sleepCancel");
+  const sleepStatus = $("sleepStatus");
 
   // State
   const params = new URLSearchParams(window.location.search);
   const requestedStation = params.get("station");
   const requestedIndex = STATIONS.findIndex((station) => station.id === requestedStation);
-  const initialIndex = requestedIndex >= 0 ? requestedIndex : 2;
+  const DEFAULT_STATION_ID = "shanghai";
+  const defaultIndex = Math.max(0, STATIONS.findIndex((station) => station.id === DEFAULT_STATION_ID));
+  const initialIndex = requestedIndex >= 0 ? requestedIndex : defaultIndex;
   const state = {
     activeIndex: initialIndex,
     shownIndex: initialIndex,
@@ -850,6 +897,9 @@
   let hlsInstance = null;
   let hlsRecovered = 0;
   let lastPowerOffAt = 0;
+  let sleepTimer = null;
+  let sleepDuck = 1;
+  let lastMediaKey = "";
 
   // Audio routing: tapped streams run through Web Audio for live level metering.
   const audioTap = {
@@ -1467,6 +1517,7 @@
       this.whistleHarmonic = null;
       this.staticLevel = -1;
       this.rainLevel = -1;
+      this.duck = 1;
       this.whistleHz = 0;
       this.whistleBaseHz = 80;
       this.whistleBeatHz = 4;
@@ -1613,7 +1664,7 @@
       }
       const now = this.ctx.currentTime;
       this.master.gain.cancelScheduledValues(now);
-      this.master.gain.setTargetAtTime(0.92, now, 0.08);
+      this.master.gain.setTargetAtTime(0.92 * this.duck, now, 0.08);
       this.apply();
     }
 
@@ -1623,6 +1674,7 @@
       const now = this.ctx.currentTime;
       this.master.gain.cancelScheduledValues(now);
       this.master.gain.setTargetAtTime(0, now, 0.06);
+      this.duck = 1;
       this.clearTuning();
     }
 
@@ -1639,6 +1691,15 @@
       if (Math.abs(next - this.rainLevel) < 0.004) return;
       this.rainLevel = next;
       this.apply();
+    }
+
+    setDuck(level) {
+      const next = clamp(level, 0, 1);
+      this.duck = next;
+      if (!this.ctx || !this.master || !this.enabled) return;
+      const now = this.ctx.currentTime;
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setTargetAtTime(0.92 * next, now, 0.07);
     }
 
     setTuning(distanceMhz) {
@@ -2594,7 +2655,7 @@
   }
 
   function applyStreamGain() {
-    const value = clamp(streamGainCurrent, 0, 1);
+    const value = clamp(streamGainCurrent * sleepDuck, 0, 1);
     if (activeTapped && audioTap.ready && audioTap.gain) {
       audioTap.gain.gain.value = value;
       tapAudio.volume = 1;
@@ -2621,6 +2682,183 @@
       return;
     }
     streamGainTarget = PROGRAM_GAIN;
+  }
+
+  function applySleepDuck() {
+    applyStreamGain();
+    noiseBed.setDuck(sleepDuck);
+  }
+
+  function formatSleepClock(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    return `${pad2(Math.floor(total / 60))}:${pad2(total % 60)}`;
+  }
+
+  function renderSleepUI() {
+    const active = Boolean(sleepTimer);
+    if (sleepToggle) {
+      sleepToggle.classList.toggle("is-active", active);
+      sleepToggle.setAttribute(
+        "aria-label",
+        active ? `睡眠定时器，剩余 ${formatSleepClock(sleepTimer.endsAt - Date.now())}` : "睡眠定时器"
+      );
+    }
+    if (sleepLabel) {
+      sleepLabel.classList.toggle("is-counting", active);
+      sleepLabel.textContent = active ? formatSleepClock(sleepTimer.endsAt - Date.now()) : "睡眠";
+    }
+    if (sleepRemaining) {
+      sleepRemaining.textContent = active
+        ? `剩余 ${formatSleepClock(sleepTimer.endsAt - Date.now())}`
+        : "未开启";
+    }
+    if (sleepCancel) sleepCancel.hidden = !active;
+    sleepOptions.forEach((option) => {
+      const pressed = active && Number(option.dataset.sleepMinutes) === sleepTimer.minutes;
+      option.setAttribute("aria-pressed", pressed ? "true" : "false");
+    });
+  }
+
+  function paintSleepCountdown(remaining) {
+    if (sleepLabel) sleepLabel.textContent = formatSleepClock(remaining);
+    if (sleepRemaining) sleepRemaining.textContent = `剩余 ${formatSleepClock(remaining)}`;
+  }
+
+  function clearSleepInterval() {
+    if (!sleepTimer || !sleepTimer.timer) return;
+    window.clearInterval(sleepTimer.timer);
+    sleepTimer.timer = 0;
+  }
+
+  function finishSleepTimer() {
+    if (!sleepTimer) return;
+    clearSleepInterval();
+    sleepTimer = null;
+    sleepDuck = 1;
+    applySleepDuck();
+    const wasOn = audioState.on;
+    if (wasOn) {
+      disableSound({ rememberMute: false });
+      audioState.notice = "睡眠定时已到 · 已自动关机";
+      renderAudioUI();
+    }
+    renderSleepUI();
+    if (sleepStatus) {
+      sleepStatus.textContent = wasOn ? "睡眠定时已到，收音机已自动关机" : "睡眠定时已到";
+    }
+  }
+
+  function cancelSleepTimer({ announce = false } = {}) {
+    if (!sleepTimer) {
+      if (sleepDuck !== 1) {
+        sleepDuck = 1;
+        applySleepDuck();
+      }
+      return;
+    }
+    clearSleepInterval();
+    sleepTimer = null;
+    sleepDuck = 1;
+    applySleepDuck();
+    renderSleepUI();
+    if (announce && sleepStatus) sleepStatus.textContent = "睡眠定时已取消";
+  }
+
+  function startSleepTimer(minutes) {
+    if (!SLEEP_OPTIONS.includes(minutes)) return;
+    clearSleepInterval();
+    sleepDuck = 1;
+    applySleepDuck();
+    sleepTimer = { minutes, endsAt: Date.now() + minutes * 60000, timer: 0 };
+    const tick = () => {
+      if (!sleepTimer) return;
+      const remaining = sleepTimer.endsAt - Date.now();
+      if (remaining <= 0) {
+        finishSleepTimer();
+        return;
+      }
+      const nextDuck = remaining <= SLEEP_FADE_MS
+        ? Math.pow(remaining / SLEEP_FADE_MS, 1.5)
+        : 1;
+      if (Math.abs(nextDuck - sleepDuck) > 0.0005) {
+        sleepDuck = nextDuck;
+        applySleepDuck();
+      }
+      paintSleepCountdown(remaining);
+    };
+    sleepTimer.timer = window.setInterval(tick, SLEEP_TICK_MS);
+    paintSleepCountdown(minutes * 60000);
+    renderSleepUI();
+    if (sleepStatus) sleepStatus.textContent = `睡眠定时 ${minutes} 分钟已开启，到点前 10 秒音量渐弱`;
+  }
+
+  function setSleepPanel(open) {
+    if (!sleepToggle || !sleepPanel) return;
+    sleepPanel.hidden = !open;
+    sleepToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    sleepDock.classList.toggle("is-open", open);
+    if (open) renderSleepUI();
+  }
+
+  function syncMediaSession() {
+    const session = navigator.mediaSession;
+    if (!session) return;
+    const station = STATIONS[state.shownIndex] || STATIONS[state.activeIndex];
+    if (station && lastMediaKey !== station.id) {
+      lastMediaKey = station.id;
+      const meta = {
+        title: station.station,
+        artist: `${station.city} · ${station.genre}`,
+        album: `全球深夜电台 · ${station.region}`,
+        artwork: [{ src: new URL("assets/media-art.png", window.location.href).href, sizes: "512x512", type: "image/png" }]
+      };
+      try {
+        session.metadata = typeof window.MediaMetadata === "function"
+          ? new window.MediaMetadata(meta)
+          : meta;
+      } catch (error) {
+        try {
+          session.metadata = meta;
+        } catch (_) {}
+      }
+    }
+    const playback = !audioState.on || audioState.failed
+      ? "none"
+      : audioState.playing && !audioState.loading
+        ? "playing"
+        : "paused";
+    if (session.playbackState !== playback) {
+      try {
+        session.playbackState = playback;
+      } catch (error) {}
+    }
+  }
+
+  function setupMediaSession() {
+    const session = navigator.mediaSession;
+    if (!session) return;
+    const setHandler = (action, handler) => {
+      try {
+        session.setActionHandler(action, handler);
+      } catch (error) {}
+    };
+    setHandler("play", () => {
+      if (!audioState.on) enableSound();
+    });
+    setHandler("pause", () => {
+      if (audioState.on) disableSound({ rememberMute: true });
+    });
+    setHandler("stop", () => {
+      if (audioState.on) disableSound({ rememberMute: true });
+    });
+    const step = (delta) => {
+      const next = clamp(state.activeIndex + delta, 0, STATIONS.length - 1);
+      if (next === state.activeIndex) return;
+      jumpToStation(next, { gesture: true });
+    };
+    setHandler("previoustrack", () => step(-1));
+    setHandler("nexttrack", () => step(1));
+    syncMediaSession();
   }
 
   function readTapRms() {
@@ -2729,6 +2967,7 @@
     if (error && error.name === "NotAllowedError") {
       clearStreamTimer();
       streamToken += 1;
+      cancelSleepTimer();
       audioState.on = false;
       audioState.loading = false;
       audioState.playing = false;
@@ -2746,6 +2985,7 @@
     if (token !== streamToken) return;
     clearStreamTimer();
     streamToken += 1;
+    cancelSleepTimer();
     audioState.on = false;
     audioState.loading = false;
     audioState.playing = false;
@@ -2888,6 +3128,7 @@
   }
 
   function disableSound({ rememberMute = true } = {}) {
+    cancelSleepTimer();
     lastPowerOffAt = Date.now();
     const profile = SKIN_SFX[state.skin] || "led";
     sfx.powerOff(profile);
@@ -2992,6 +3233,7 @@
     streamState.dataset.state = dataState;
     streamNote.textContent = note;
     syncStreamGainTarget();
+    syncMediaSession();
   }
 
   // Station changes
@@ -3297,6 +3539,7 @@
 
   function setSkinPanel(open) {
     if (!skinToggle || !skinPanel) return;
+    if (open) setSleepPanel(false);
     skinPanel.hidden = !open;
     skinToggle.setAttribute("aria-expanded", open ? "true" : "false");
     skinDock.classList.toggle("is-open", open);
@@ -3304,6 +3547,7 @@
 
   function setFavPanel(open) {
     if (!favToggle || !favPanel) return;
+    if (open) setSleepPanel(false);
     favPanel.hidden = !open;
     favToggle.setAttribute("aria-expanded", open ? "true" : "false");
     viewDock.classList.toggle("is-open", open);
@@ -3360,6 +3604,31 @@
 
   favToggle.addEventListener("click", () => {
     setFavPanel(favPanel.hidden);
+  });
+
+  sleepToggle.addEventListener("click", () => {
+    const willOpen = sleepPanel.hidden;
+    if (willOpen) {
+      setFavPanel(false);
+      setSkinPanel(false);
+    }
+    setSleepPanel(willOpen);
+  });
+
+  sleepPanel.addEventListener("click", (event) => {
+    const option = event.target.closest(".sleep-option");
+    if (option) {
+      state.hasInteracted = true;
+      startSleepTimer(Number(option.dataset.sleepMinutes));
+      setSleepPanel(false);
+      sleepToggle.focus();
+      return;
+    }
+    if (event.target.closest("#sleepCancel")) {
+      cancelSleepTimer({ announce: true });
+      setSleepPanel(false);
+      sleepToggle.focus();
+    }
   });
 
   favCurrent.addEventListener("click", () => {
@@ -3449,8 +3718,18 @@
     setFavPanel(false);
   });
 
+  document.addEventListener("pointerdown", (event) => {
+    if (sleepPanel.hidden || sleepDock.contains(event.target)) return;
+    setSleepPanel(false);
+  });
+
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    if (!sleepPanel.hidden) {
+      setSleepPanel(false);
+      sleepToggle.focus();
+      return;
+    }
     if (!favPanel.hidden) {
       setFavPanel(false);
       favToggle.focus();
@@ -3667,6 +3946,21 @@
         streamGain: Number(streamGainCurrent.toFixed(3)),
         streamGainTarget: Number(streamGainTarget.toFixed(3)),
         programGain: PROGRAM_GAIN,
+        outputGain: Number(clamp(streamGainCurrent * sleepDuck, 0, 1).toFixed(3)),
+        sleepTimer: sleepTimer
+          ? {
+              active: true,
+              minutes: sleepTimer.minutes,
+              remainingMs: Math.max(0, sleepTimer.endsAt - Date.now()),
+              fading: sleepDuck < 0.999
+            }
+          : null,
+        sleepDuck: Number(sleepDuck.toFixed(3)),
+        mediaSession: {
+          supported: Boolean(navigator.mediaSession),
+          title: navigator.mediaSession?.metadata?.title || "",
+          playbackState: navigator.mediaSession?.playbackState || "none"
+        },
         tapState: audioTap.ctx?.state || "none",
         tapRms: Number(readTapRms().toFixed(4)),
         tapPaused: activeEl.paused,
@@ -3720,6 +4014,8 @@
   buildDial();
   syncMapAccessibility();
   renderFavorites();
+  setupMediaSession();
+  renderSleepUI();
   setupWeatherLab();
 
   const initialStation = STATIONS[initialIndex];

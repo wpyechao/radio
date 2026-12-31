@@ -56,10 +56,10 @@ async function screenShot(tab, name) {
 }
 
 const WEATHER_SEED = `try {
-  const data = Array.from({ length: 25 }, () => ({
+  const data = Array.from({ length: 26 }, () => ({
     temp: 15, code: 0, isDay: 0, precip: 0, rain: 0, showers: 0, cloud: 20, wind: 3, utcOffset: 0
   }));
-  window.localStorage.setItem("night-radio:weather:v3", JSON.stringify({ savedAt: Date.now(), data }));
+  window.localStorage.setItem("night-radio:weather:v4", JSON.stringify({ savedAt: Date.now(), data }));
 } catch (_) {}`;
 
 async function navigate(tab, url) {

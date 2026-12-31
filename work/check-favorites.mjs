@@ -85,7 +85,8 @@ try {
   const initial = await tab.evaluate(() => ({
     stations: document.querySelectorAll(".station-pin").length,
     options: document.querySelectorAll("#stationJump option").length,
-    lastFreq: document.querySelectorAll(".station-pin")[24]?.style.getPropertyValue("--left"),
+    lastFreq: [...document.querySelectorAll(".station-pin")].at(-1)?.style.getPropertyValue("--left"),
+    index: window.NightRadio.getState().stationIndex,
     countText: document.getElementById("favCount").textContent,
     countHidden: document.getElementById("favCount").hidden,
     panelHidden: document.getElementById("favPanel").hidden,
@@ -94,7 +95,8 @@ try {
     scrollW: document.documentElement.scrollWidth,
     innerW: window.innerWidth
   }));
-  expect("25 stations wired", initial.stations === 25 && initial.options === 25 && parseFloat(initial.lastFreq) <= 100, JSON.stringify(initial));
+  expect("26 stations wired", initial.stations === 26 && initial.options === 26 && parseFloat(initial.lastFreq) <= 100, JSON.stringify(initial));
+  const baseIndex = initial.index;
   expect("no favorites initially", initial.countHidden && initial.panelHidden && initial.miniPressed === "false" && initial.domFavorites.length === 0, JSON.stringify(initial));
 
   // ---- Arrow keys globally rotate the tuning knob + tactile sfx ----
@@ -108,7 +110,7 @@ try {
     sfx: { ctx: window.__sfx.ctx, osc: window.__sfx.osc, noise: window.__sfx.noise },
     soundState: document.getElementById("soundButton").dataset.state
   }));
-  expect("ArrowRight turns knob right to next station", arrowRight.index === 3 && arrowRight.station.includes("佛山"), JSON.stringify(arrowRight));
+  expect("ArrowRight turns knob right to next station", arrowRight.index === baseIndex + 1 && arrowRight.station.includes("动感101"), JSON.stringify(arrowRight));
   expect("ArrowRight triggers tactile sfx synthesis", arrowRight.sfx.ctx > 0 && arrowRight.sfx.osc > 0 && arrowRight.sfx.noise > 0, JSON.stringify(arrowRight.sfx));
   await pressKey(tab, "ArrowLeft", "ArrowLeft", 37);
   await sleep(1300);
@@ -117,7 +119,7 @@ try {
     station: window.NightRadio.getState().station,
     freq: document.getElementById("frequency").textContent
   }));
-  expect("ArrowLeft turns knob left to previous station", arrowLeft.index === 2 && arrowLeft.station.includes("94.7"), JSON.stringify(arrowLeft));
+  expect("ArrowLeft turns knob left to previous station", arrowLeft.index === baseIndex && arrowLeft.station.includes("94.7"), JSON.stringify(arrowLeft));
 
   // ensure radio off before knob drag sfx check
   for (let i = 0; i < 4; i += 1) {
@@ -172,7 +174,7 @@ try {
     await tab.evaluate(() => document.getElementById("soundButton").click());
     await sleep(420);
   }
-  await tab.evaluate(() => document.querySelectorAll(".station-pin")[2].click());
+  await tab.evaluate((index) => document.querySelectorAll(".station-pin")[index].click(), baseIndex);
   await sleep(1300);
   for (let i = 0; i < 4; i += 1) {
     const state = await tab.evaluate(() => document.getElementById("soundButton").dataset.state);
@@ -231,14 +233,14 @@ try {
   }));
   expect("favorite current persists + lists", firstFav.stored.join() === "shanghai" && firstFav.count === "1" && !firstFav.countHidden && firstFav.miniPressed === "true" && firstFav.currentPressed === "true" && firstFav.items.join() === "shanghai" && !firstFav.listHidden && firstFav.emptyHidden, JSON.stringify(firstFav));
 
-  await tab.evaluate(() => document.querySelectorAll(".station-pin")[7].click());
+  await tab.evaluate((index) => document.querySelectorAll(".station-pin")[index].click(), baseIndex + 1);
   await sleep(1400);
   const moved = await tab.evaluate(() => ({
     station: document.getElementById("stationName").textContent,
     index: window.NightRadio.getState().stationIndex,
     miniPressed: document.getElementById("favCurrentMini").getAttribute("aria-pressed")
   }));
-  expect("jump to new domestic station updates star", moved.station.includes("动感101") && moved.index === 7 && moved.miniPressed === "false", JSON.stringify(moved));
+  expect("jump to new domestic station updates star", moved.station.includes("动感101") && moved.index === baseIndex + 1 && moved.miniPressed === "false", JSON.stringify(moved));
   await tab.evaluate(() => document.getElementById("favCurrentMini").click());
   await sleep(250);
   const secondFav = await tab.evaluate(() => ({
@@ -263,7 +265,7 @@ try {
     panelHidden: document.getElementById("favPanel").hidden,
     activeItem: document.querySelector(".fav-item.is-active")?.dataset.id || null
   }));
-  expect("favorite item quick-switches station", jumped.station.includes("94.7") && jumped.index === 2 && jumped.activeItem === "shanghai" && jumped.panelHidden === false, JSON.stringify(jumped));
+  expect("favorite item quick-switches station", jumped.station.includes("94.7") && jumped.index === baseIndex && jumped.activeItem === "shanghai" && jumped.panelHidden === false, JSON.stringify(jumped));
 
   await tab.evaluate(() => document.querySelector('.fav-remove[data-remove="shanghai"]').click());
   await sleep(250);
@@ -315,12 +317,12 @@ try {
     index: window.NightRadio.getState().stationIndex,
     panelHidden: document.getElementById("favPanel").hidden
   }));
-  expect("persisted favorite jumps to station", switched.station.includes("动感101") && switched.index === 7 && switched.panelHidden === false, JSON.stringify(switched));
+  expect("persisted favorite jumps to station", switched.station.includes("动感101") && switched.index === baseIndex + 1 && switched.panelHidden === false, JSON.stringify(switched));
   await tab.evaluate(() => { if (!document.getElementById("favPanel").hidden) document.getElementById("favToggle").click(); });
   await sleep(200);
 
   // ---- playback motion ----
-  await tab.evaluate(() => document.querySelectorAll(".station-pin")[2].click());
+  await tab.evaluate((index) => document.querySelectorAll(".station-pin")[index].click(), baseIndex);
   await sleep(1400);
   for (let i = 0; i < 4; i += 1) {
     const state = await tab.evaluate(() => document.getElementById("soundButton").dataset.state);
