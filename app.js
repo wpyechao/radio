@@ -9,7 +9,6 @@
   const LOCK_MHZ = 0.065;
   const MAGNET_MHZ = 0.11;
   const WEATHER_TTL = 15 * 60 * 1000;
-  const WEATHER_KEY = "night-radio:weather:v4";
   const FAV_KEY = "night-radio:favorites:v1";
   const SKIN_KEY = "night-radio:skin";
   const SKIN_ORDER = ["gothic", "golden", "seafoam", "space", "neon", "clear", "alu", "prism"];
@@ -211,6 +210,24 @@
       sky: ["#0c1820", "#28333b"],
       glow: "#dbb582",
       seed: 24
+    },
+    {
+      id: "zj-voice",
+      code: "88",
+      city: "杭州",
+      cityEn: "HANGZHOU",
+      region: "浙江 · 中国",
+      station: "浙江之声 FM88",
+      genre: "新闻资讯与城市陪伴",
+      lat: 30.2741,
+      lon: 120.1551,
+      tz: "Asia/Shanghai",
+      stream: "https://ali-m-l.cztv.com/channels/lantian/fm88/128k.m3u8",
+      codec: "AAC",
+      bitrate: 128,
+      sky: ["#101a24", "#2a3848"],
+      glow: "#9ec1dd",
+      seed: 27
     },
     {
       id: "zj-music",
@@ -523,6 +540,16 @@
     ...station,
     freq: Number((FREQ_START + index * FREQ_STEP).toFixed(2))
   }));
+  // 缓存键由电台顺序、id 与坐标派生：增删电台、调整顺序或修改坐标时自动失效。
+  const WEATHER_KEY = (() => {
+    const source = STATIONS.map((station) => `${station.id}:${station.lat}:${station.lon}`).join("|");
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < source.length; i += 1) {
+      hash ^= source.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return `night-radio:weather:${(hash >>> 0).toString(16).padStart(8, "0")}`;
+  })();
 
   const WEATHER_CODES = {
     0: { label: "晴", category: "clear" },
@@ -3946,6 +3973,7 @@
         streamGain: Number(streamGainCurrent.toFixed(3)),
         streamGainTarget: Number(streamGainTarget.toFixed(3)),
         programGain: PROGRAM_GAIN,
+        weatherKey: WEATHER_KEY,
         outputGain: Number(clamp(streamGainCurrent * sleepDuck, 0, 1).toFixed(3)),
         sleepTimer: sleepTimer
           ? {

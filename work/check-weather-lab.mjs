@@ -1,5 +1,6 @@
 import path from "node:path";
 import { writeFileSync, mkdirSync } from "node:fs";
+import { WEATHER_KEY, STATION_COUNT } from "./weather-key.mjs";
 
 const lib = "file:///C:/Users/pingy/.agents/skills/design-taste-frontend/scripts/lib";
 const { startChrome, openTab } = await import(`${lib}/browser.mjs`);
@@ -39,11 +40,11 @@ async function shot(tab, name) {
 }
 
 const WEATHER_SEED = `try {
-  const data = Array.from({ length: 26 }, () => ({
+  const data = Array.from({ length: ${STATION_COUNT} }, () => ({
     temp: 15, code: 0, isDay: null, precip: 0, rain: 0, showers: 0, cloud: 20, wind: 3, utcOffset: 0
   }));
-  data[8] = { temp: 16, code: 63, isDay: null, precip: 1.8, rain: 0.85, showers: 0, cloud: 95, wind: 8, utcOffset: 28800 };
-  window.localStorage.setItem("night-radio:weather:v4", JSON.stringify({ savedAt: Date.now(), data }));
+  data[9] = { temp: 16, code: 63, isDay: null, precip: 1.8, rain: 0.85, showers: 0, cloud: 95, wind: 8, utcOffset: 28800 };
+  window.localStorage.setItem(${JSON.stringify(WEATHER_KEY)}, JSON.stringify({ savedAt: Date.now(), data }));
 } catch (_) {}`;
 
 async function navigate(tab, url) {
@@ -99,6 +100,7 @@ async function readView(tab) {
       weatherOverride: nr.weatherOverride,
       dayOverride: nr.dayOverride,
       programGain: nr.programGain,
+      weatherKey: nr.weatherKey,
       streamGainTarget: nr.streamGainTarget,
       scene: nr.scene,
       getScene: window.NightRadio.getScene(),
@@ -140,6 +142,7 @@ try {
   let ready = await navigate(tab, `${url}?skin=golden&station=shanghai`);
   expect("golden 3d ready without test param", ready);
   let v = await readView(tab);
+  expect("weather cache key is derived fingerprint", /^night-radio:weather:[0-9a-f]{8}$/.test(v.weatherKey) && v.weatherKey === WEATHER_KEY, JSON.stringify({ page: v.weatherKey, expected: WEATHER_KEY }));
   expect("weather HUD is visible without ?test=true", v.labHidden === false && v.labDisplay === "flex", JSON.stringify({ hidden: v.labHidden, display: v.labDisplay }));
   expect("HUD is not a test-only overlay in copy", !/测试/.test(v.labLabel) && v.chips.every((c) => !/测试/.test(c.aria)) && v.dayChips.every((c) => !/测试/.test(c.aria)), JSON.stringify({ label: v.labLabel, chip: v.chips[0]?.aria }));
   expect("HUD defaults to live + auto", v.weatherOverride === "live" && v.dayOverride === "auto" && v.chips.filter((c) => c.pressed).map((c) => c.key).join() === "live" && v.dayChips.filter((c) => c.pressed).map((c) => c.key).join() === "auto", JSON.stringify({ weatherOverride: v.weatherOverride, dayOverride: v.dayOverride }));
@@ -218,7 +221,7 @@ try {
     v.city !== "上海" && v.rainPage === "false" && v.desc === "晴" && v.temp === "15°" && v.weatherOverride === "live" && v.dayPage === "day" && v.dayOverride === "day" && v.scene.kind === "clear",
     JSON.stringify({ city: v.city, rain: v.rainPage, desc: v.desc, temp: v.temp, weatherOverride: v.weatherOverride, dayPage: v.dayPage, scene: v.scene.kind })
   );
-  const cacheIntact = await tab.evaluate(() => JSON.parse(localStorage.getItem("night-radio:weather:v4")).data[8].code);
+  const cacheIntact = await tab.evaluate(() => JSON.parse(localStorage.getItem(window.NightRadio.getState().weatherKey)).data[9].code);
   expect("overrides never rewrite the real weather cache", cacheIntact === 63, String(cacheIntact));
   await clickDay(tab, "auto");
   v = await readView(tab);

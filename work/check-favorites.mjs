@@ -95,7 +95,7 @@ try {
     scrollW: document.documentElement.scrollWidth,
     innerW: window.innerWidth
   }));
-  expect("26 stations wired", initial.stations === 26 && initial.options === 26 && parseFloat(initial.lastFreq) <= 100, JSON.stringify(initial));
+  expect("27 stations wired", initial.stations === 27 && initial.options === 27 && parseFloat(initial.lastFreq) <= 100, JSON.stringify(initial));
   const baseIndex = initial.index;
   expect("no favorites initially", initial.countHidden && initial.panelHidden && initial.miniPressed === "false" && initial.domFavorites.length === 0, JSON.stringify(initial));
 

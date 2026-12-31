@@ -138,7 +138,7 @@ async function checkSkin(tab, url, item, nextItem) {
     freq: document.getElementById("frequency").textContent,
     station: document.getElementById("stationName").textContent
   }));
-  await tab.evaluate(() => document.querySelectorAll(".station-pin")[7]?.click());
+  await tab.evaluate(() => document.querySelectorAll(".station-pin")[6]?.click());
   await sleep(1500);
   const after = await tab.evaluate(() => ({
     freq: document.getElementById("frequency").textContent,

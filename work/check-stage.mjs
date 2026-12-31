@@ -1,5 +1,6 @@
 import path from "node:path";
 import { writeFileSync, mkdirSync } from "node:fs";
+import { WEATHER_KEY, STATION_COUNT } from "./weather-key.mjs";
 
 const lib = "file:///C:/Users/pingy/.agents/skills/design-taste-frontend/scripts/lib";
 const { startChrome, openTab } = await import(`${lib}/browser.mjs`);
@@ -56,10 +57,10 @@ async function screenShot(tab, name) {
 }
 
 const WEATHER_SEED = `try {
-  const data = Array.from({ length: 26 }, () => ({
+  const data = Array.from({ length: ${STATION_COUNT} }, () => ({
     temp: 15, code: 0, isDay: 0, precip: 0, rain: 0, showers: 0, cloud: 20, wind: 3, utcOffset: 0
   }));
-  window.localStorage.setItem("night-radio:weather:v4", JSON.stringify({ savedAt: Date.now(), data }));
+  window.localStorage.setItem(${JSON.stringify(WEATHER_KEY)}, JSON.stringify({ savedAt: Date.now(), data }));
 } catch (_) {}`;
 
 async function navigate(tab, url) {

@@ -1,5 +1,6 @@
 import path from "node:path";
 import { writeFileSync, mkdirSync } from "node:fs";
+import { WEATHER_KEY, STATION_COUNT } from "./weather-key.mjs";
 
 const lib = "file:///C:/Users/pingy/.agents/skills/design-taste-frontend/scripts/lib";
 const { startChrome, openTab } = await import(`${lib}/browser.mjs`);
@@ -38,16 +39,15 @@ async function shot(tab, name) {
   writeFileSync(path.resolve(import.meta.dirname, "3d", `${name}.png`), Buffer.from(image.data, "base64"));
 }
 
-const STATION_COUNT = 26;
 const FREQ_STEP = (11.85 - 3.45) / (STATION_COUNT - 1);
 const stationPos = (index) => ((3.45 + FREQ_STEP * index) - 3) / 9;
 
 const WEATHER_SEED = `try {
-  const data = Array.from({ length: 26 }, () => ({
+  const data = Array.from({ length: ${STATION_COUNT} }, () => ({
     temp: 15, code: 0, isDay: 0, precip: 0, rain: 0, showers: 0, cloud: 20, wind: 3, utcOffset: 0
   }));
-  data[8] = { temp: 16, code: 63, isDay: 0, precip: 1.8, rain: 0.85, showers: 0, cloud: 95, wind: 8, utcOffset: 28800 };
-  window.localStorage.setItem("night-radio:weather:v4", JSON.stringify({ savedAt: Date.now(), data }));
+  data[9] = { temp: 16, code: 63, isDay: 0, precip: 1.8, rain: 0.85, showers: 0, cloud: 95, wind: 8, utcOffset: 28800 };
+  window.localStorage.setItem(${JSON.stringify(WEATHER_KEY)}, JSON.stringify({ savedAt: Date.now(), data }));
 } catch (_) {}`;
 
 async function navigate(tab, url) {
