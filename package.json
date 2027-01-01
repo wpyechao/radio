@@ -1,0 +1,15 @@
+{
+  "name": "night-radio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "全球深夜电台：复古短波收音机与 20 城地标舞台",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "watch": "node tools/build.mjs --watch"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "0.160.0"
+  }
+}

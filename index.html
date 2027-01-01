@@ -8,8 +8,8 @@
   <title>全球深夜电台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232a160c'/%3E%3Ccircle cx='32' cy='32' r='17' fill='%23d9b77d'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%232a160c'/%3E%3C/svg%3E">
   <script>
-    (() => {
-      const skins = {
+    (function () {
+      var skins = {
         gothic: "cathedral",
         golden: "classic",
         seafoam: "portable",
@@ -19,40 +19,44 @@
         alu: "space",
         prism: "cathedral"
       };
-      const aliases = { classic: "golden", portable: "seafoam", cathedral: "gothic" };
-      const resolve = (value) => {
-        const key = aliases[value] || value;
+      var aliases = { classic: "golden", portable: "seafoam", cathedral: "gothic" };
+      var resolve = function (value) {
+        var key = aliases[value] || value;
         return Object.prototype.hasOwnProperty.call(skins, key) ? key : "";
       };
-      let chosen = "golden";
+      var param = function (name) {
+        var pairs = window.location.search.replace(/^\?/, "").split("&");
+        for (var i = 0; i < pairs.length; i += 1) {
+          var kv = pairs[i].split("=");
+          if (decodeURIComponent(kv[0] || "") === name) {
+            return decodeURIComponent((kv[1] || "").replace(/\+/g, " "));
+          }
+        }
+        return null;
+      };
+      var chosen = "golden";
       try {
-        const query = new URLSearchParams(window.location.search);
-        const fromQuery = resolve(query.get("skin")) || resolve(query.get("model"));
-        const stored = resolve(window.localStorage.getItem("night-radio:skin"));
-        const legacy = resolve(window.localStorage.getItem("night-radio:model"));
+        var fromQuery = resolve(param("skin")) || resolve(param("model"));
+        var stored = resolve(window.localStorage.getItem("night-radio:skin"));
+        var legacy = resolve(window.localStorage.getItem("night-radio:model"));
         if (fromQuery) chosen = fromQuery;
         else if (stored) chosen = stored;
         else if (legacy) chosen = legacy;
       } catch (_) {}
-      document.documentElement.dataset.skin = chosen;
+      document.documentElement.setAttribute("data-skin", chosen);
+      var warn = console.warn;
+      console.warn = function (message) {
+        if (typeof message === "string" && message.indexOf('Scripts "build/three.js"') === 0) return;
+        return warn.apply(console, arguments);
+      };
     })();
   </script>
   <link rel="preconnect" href="https://registry.npmmirror.com" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="skins.css">
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://registry.npmmirror.com/three/0.169.0/files/build/three.module.min.js",
-        "three/addons/": "https://registry.npmmirror.com/three/0.169.0/files/examples/jsm/"
-      }
-    }
-  </script>
   <script src="https://registry.npmmirror.com/hls.js/1.7.5/files/dist/hls.min.js" defer></script>
-  <script src="assets/radio3d.js" defer></script>
-  <script src="assets/landmarks.js" defer></script>
-  <script src="assets/stage.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="https://registry.npmmirror.com/three/0.160.0/files/build/three.min.js" defer></script>
+  <script src="assets/app.bundle.js" defer></script>
 </head>
 <body>
   <main class="page" id="page" data-rain="false" data-search="false">

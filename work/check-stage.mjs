@@ -151,6 +151,52 @@ try {
   const baseLight = s.light;
   const metrics0 = await tab.evaluate(() => window.Radio3D.getScreenMetrics());
   expect("3D screen metrics project the radio body into stage space", Boolean(metrics0) && metrics0.width > 300 && metrics0.height > 200 && metrics0.left > 0 && metrics0.top > 0 && metrics0.right < 1440 && metrics0.bottom < 960, JSON.stringify(metrics0));
+  const roofShape = await tab.evaluate(() => {
+    const m = window.Radio3D.getScreenMetrics();
+    const roof = m && m.roof;
+    if (!Array.isArray(roof) || roof.length < 3) return null;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const p of roof) {
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y);
+      maxY = Math.max(maxY, p.y);
+    }
+    const band = (x) => {
+      let top = Infinity;
+      let bottom = -Infinity;
+      for (let i = 0; i < roof.length; i += 1) {
+        const a = roof[i];
+        const b = roof[(i + 1) % roof.length];
+        if (x < Math.min(a.x, b.x) - 0.5 || x > Math.max(a.x, b.x) + 0.5) continue;
+        if (Math.abs(b.x - a.x) < 0.0001) {
+          top = Math.min(top, a.y, b.y);
+          bottom = Math.max(bottom, a.y, b.y);
+          continue;
+        }
+        const t = Math.min(1, Math.max(0, (x - a.x) / (b.x - a.x)));
+        const y = a.y + (b.y - a.y) * t;
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+      return Number.isFinite(top) ? { top, bottom } : null;
+    };
+    return {
+      count: roof.length,
+      minX,
+      maxX,
+      minY,
+      maxY,
+      a: band(minX + (maxX - minX) * 0.2),
+      b: band(minX + (maxX - minX) * 0.8),
+      box: m
+    };
+  });
+  expect("splash roof polygon follows the projected top face", Boolean(roofShape) && roofShape.count >= 4 && roofShape.minX >= roofShape.box.left - 1 && roofShape.maxX <= roofShape.box.right + 1 && roofShape.minY >= roofShape.box.top - 1 && roofShape.maxY <= roofShape.box.top + roofShape.box.height * 0.55, JSON.stringify(roofShape));
+  expect("splash roof band is slanted and has real depth", Boolean(roofShape?.a && roofShape?.b) && roofShape.a.bottom - roofShape.a.top > 4 && roofShape.b.bottom - roofShape.b.top > 4 && Math.abs((roofShape.a.top + roofShape.a.bottom) / 2 - (roofShape.b.top + roofShape.b.bottom) / 2) > 6, JSON.stringify({ a: roofShape?.a, b: roofShape?.b }));
 
   // ---- 2. eased transitions (stage + radio display) ----
   await pick(tab, "", "day");
@@ -302,6 +348,12 @@ try {
     };
   });
   expect("mobile stage covers the viewport", ready && Math.abs(mobile.canvas.w - mobile.vw) < 1 && Math.abs(mobile.canvas.h - mobile.vh) < 1 && Math.abs(mobile.fx.w - mobile.vw) < 1 && Math.abs(mobile.fx.h - mobile.vh) < 1 && !mobile.scrollOverflow, JSON.stringify(mobile));
+  const mobileRoof = await tab.evaluate(() => {
+    const m = window.Radio3D.getScreenMetrics();
+    if (!m || !Array.isArray(m.roof) || m.roof.length < 3) return null;
+    return { count: m.roof.length, minY: Math.min(...m.roof.map((p) => p.y)), maxY: Math.max(...m.roof.map((p) => p.y)), top: m.top, bottom: m.bottom };
+  });
+  expect("mobile splash roof polygon stays inside the body box", Boolean(mobileRoof) && mobileRoof.count >= 4 && mobileRoof.minY >= mobileRoof.top - 1 && mobileRoof.maxY <= mobileRoof.bottom + 1, JSON.stringify(mobileRoof));
   await tab.call("Emulation.clearDeviceMetricsOverride");
 
   expect("no page errors during stage checks", pageErrors.length === 0, pageErrors.join(" | "));

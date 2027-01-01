@@ -42,6 +42,7 @@
   let cityKey = "";
   let prevCityKey = "";
   let cityMix = 1;
+  let landmarkBaseY = 0;
 
   function mulberry32(seed) {
     let value = seed >>> 0;
@@ -222,10 +223,11 @@
   function buildSkyline() {
     const rnd = mulberry32(7719);
     const list = [];
+    const heightScale = width <= 720 ? 2.2 : 1;
     let x = -24 * unit;
     while (x < width + 24) {
       const bw = (22 + rnd() * 46) * unit;
-      const bh = (16 + rnd() * 92) * unit;
+      const bh = (16 + rnd() * 92) * unit * heightScale;
       const wins = [];
       const cols = Math.max(1, Math.floor(bw / (11 * unit)));
       const rows = Math.max(1, Math.floor(bh / (14 * unit)));
@@ -267,7 +269,7 @@
     }
     areaScale = clamp((width * height) / (1440 * 900), 0.5, 1.3);
     unit = clamp(width / 1440, 0.62, 1.2);
-    horizonY = height * 0.68;
+    horizonY = height * (width <= 720 ? 0.49 : 0.68);
     celY = Math.max(height * 0.17, 172);
     buildSkyline();
     if (started) draw();
@@ -396,7 +398,7 @@
       const ch = cw * (230 / 480);
       const span = width + cw;
       const x = ((c.x * span + animTime * (5 + c.sp * 11)) % span) - cw * 0.5;
-      const y = c.y * horizonY;
+      const y = c.y * height * 0.68;
       const a = fade * c.a * (0.55 + 0.45 * cloudVis);
       ctx.globalAlpha = clamp(a * (1 - dark * 0.85) * 0.95, 0, 1);
       ctx.drawImage(cloudLight, x - cw * 0.5, y - ch * 0.5, cw, ch);
@@ -497,12 +499,13 @@
     const view = {
       w: width,
       h: height,
-      baseY: narrow ? height * 0.49 : horizonY,
+      baseY: horizonY,
       s: narrow ? clamp(height / 800, 0.98, 1.42) : clamp(height / 830, 0.9, 1.3),
       leftX: width * (narrow ? 0.105 : 0.08),
       rightX: width * (narrow ? 0.895 : 0.92),
       time: animTime
     };
+    landmarkBaseY = view.baseY;
     const style = landmarkStyle(day, rain, snow, stops);
     const t = cityMix * cityMix * (3 - 2 * cityMix);
     ctx.save();
@@ -772,6 +775,29 @@
     return active;
   }
 
+  function roofBandAt(roof, x) {
+    if (!roof || roof.length < 3) return null;
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (let i = 0; i < roof.length; i += 1) {
+      const a = roof[i];
+      const b = roof[(i + 1) % roof.length];
+      const lo = Math.min(a.x, b.x);
+      const hi = Math.max(a.x, b.x);
+      if (x < lo - 0.5 || x > hi + 0.5) continue;
+      if (Math.abs(b.x - a.x) < 0.0001) {
+        top = Math.min(top, a.y, b.y);
+        bottom = Math.max(bottom, a.y, b.y);
+        continue;
+      }
+      const t = clamp((x - a.x) / (b.x - a.x), 0, 1);
+      const y = a.y + (b.y - a.y) * t;
+      if (y < top) top = y;
+      if (y > bottom) bottom = y;
+    }
+    return Number.isFinite(top) ? { top, bottom } : null;
+  }
+
   function drawTopSplashes(rain, storm, day) {
     const bounds = window.Radio3D?.getScreenMetrics?.();
     const valid = bounds && Number.isFinite(bounds.width) && bounds.width > 40 &&
@@ -782,6 +808,21 @@
     }
     const splashPower = clamp(rain * 1.55, 0.14, 1);
     const splashGain = clamp(rain * 1.8, 0.55, 1);
+    const roof = Array.isArray(bounds.roof) && bounds.roof.length >= 3 ? bounds.roof : null;
+    let roofMinX = bounds.left + bounds.width * 0.07;
+    let roofMaxX = bounds.right - bounds.width * 0.07;
+    if (roof) {
+      roofMinX = Infinity;
+      roofMaxX = -Infinity;
+      for (const point of roof) {
+        if (point.x < roofMinX) roofMinX = point.x;
+        if (point.x > roofMaxX) roofMaxX = point.x;
+      }
+      const pad = (roofMaxX - roofMinX) * 0.04;
+      roofMinX += pad;
+      roofMaxX -= pad;
+    }
+    const roofUsable = Boolean(roof) && roofMaxX - roofMinX > 12;
     const now = performance.now();
     const dt = splashLast ? clamp((now - splashLast) / 1000, 0, 0.08) : 0;
     splashLast = now;
@@ -795,15 +836,28 @@
         splashAcc -= 1;
         if (topSplashes.length > 40) topSplashes.shift();
         const down = Math.random() < 0.28;
+        const x = roofUsable
+          ? roofMinX + Math.random() * (roofMaxX - roofMinX)
+          : bounds.left + bounds.width * (0.07 + Math.random() * 0.86);
+        let band = roofUsable ? roofBandAt(roof, x) : null;
+        if (!band) band = { top: bounds.top + 1, bottom: bounds.top + 1 + bounds.height * 0.015 };
+        const depth = Math.max(0, band.bottom - band.top);
+        // 斜视角下屋顶投影很扁，向上水花容易冲出屋顶轮廓飘到背景上；
+        // 按落点到屋顶上缘/左右边缘的距离封顶，水花只长在屋顶面里。
+        const y = down ? band.bottom - Math.min(1, depth * 0.25) : band.top + depth * (0.18 + Math.random() * 0.64);
+        const room = Math.max(0, y - band.top - 1);
+        const sideRoom = Math.max(0, Math.min(x - roofMinX, roofMaxX - x));
         topSplashes.push({
-          x: bounds.left + bounds.width * (0.07 + Math.random() * 0.86),
-          y: bounds.top + 1,
+          x,
+          y,
           age: 0,
           life: down ? 0.55 + Math.random() * 0.5 : 0.22 + Math.random() * 0.24,
           size: (0.72 + Math.random() * 0.78) * (0.82 + splashPower * 0.42),
           dx: (Math.random() - 0.5) * 14,
           down,
-          run: 10 + Math.random() * 30
+          run: 10 + Math.random() * 30,
+          riseCap: down ? 0 : clamp(room * 0.9, 1.2, 14),
+          sideCap: down ? 0 : clamp(sideRoom * 0.8, 1.2, 13)
         });
       }
     }
@@ -826,8 +880,10 @@
         fx.fill();
       } else {
         const rise = Math.sin(Math.min(1, k * 1.12) * Math.PI);
-        const hgt = (3.6 + s.size * 4.0) * rise;
-        const spread = 2.0 + k * (7 + s.size * 4.6);
+        const rawHgt = (3.6 + s.size * 4.0) * rise;
+        const rawSpread = 2.0 + k * (7 + s.size * 4.6);
+        const hgt = s.riseCap ? Math.min(rawHgt, s.riseCap) : rawHgt;
+        const spread = s.sideCap ? Math.min(rawSpread, s.sideCap) : rawSpread;
         fx.globalAlpha = clamp((1 - k) * 0.72 * splashGain, 0, 0.8);
         fx.lineWidth = 1.15 * s.size;
         fx.lineCap = "round";
@@ -1007,15 +1063,22 @@
 
   function snapshot() {
     const round = (value) => Number(value.toFixed(3));
+    const channel = (source) => {
+      const out = {};
+      for (const key of FIELDS) out[key] = round(source[key]);
+      return out;
+    };
     return {
       started,
       kind,
-      current: Object.fromEntries(FIELDS.map((key) => [key, round(cur[key])])),
-      target: Object.fromEntries(FIELDS.map((key) => [key, round(target[key])])),
+      current: channel(cur),
+      target: channel(target),
       settled: settled(),
       city: cityKey,
       cityPrev: prevCityKey || null,
       cityMix: round(cityMix),
+      horizon: round(horizonY),
+      landmarkBase: round(landmarkBaseY),
       accent: accent.map(Math.round),
       flash: round(getFlash()),
       front: { ...frontStats, fx: Boolean(fx) }

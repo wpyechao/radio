@@ -2,7 +2,7 @@
 
 一张页面就是一台摆在深夜里的短波收音机：27 路真实电台、20 座城市的本地地标天际线、当地月相与实时天气、短波噪点与雨夜氛围。页面直接呈现全屏 3D 机身，8 套不同年代的整机皮肤从 1926 换到 2024——换的是结构、材质与部件造型，拧旋钮收台这件事始终不变。
 
-线上地址：<https://radio.impyc.cn/>。也可直接打开 `index.html`，或放进任意静态站点根目录；无需构建。
+线上地址：<https://radio.impyc.cn/>。也可直接打开 `index.html`，或放进任意静态站点根目录（`assets/app.bundle.js` 已随仓库提交，静态部署无需再构建；改源文件后需 `npm install && npm run build`）。
 
 ## 操作
 
@@ -60,7 +60,7 @@
 - 月相：本地计算朔望月周期；南半球台站自动左右镜像月相。
 - 当地时间：`Intl.DateTimeFormat` 按台站 IANA 时区实时刷新。
 - 声音：MP3 / AAC 直连；HLS 台站由 npmmirror 上的 `hls.js@1.7.5`（`https://registry.npmmirror.com/hls.js/1.7.5/files/dist/hls.min.js`，Apache-2.0）接入；调台间隙播放 Web Audio 合成的短波静电与雨声；旋钮棘轮、到位声与开关机拨杆声同样由 Web Audio 实时合成。
-- 界面：纯 HTML / CSS / Canvas / WebGL，无框架、无构建；`styles.css` / `skins.css` 中的 2D 机身 DOM 保留但永久隐藏，仅作为数据源与无障碍文本；用户可见界面是 3D 机身 + 顶栏皮肤/睡眠/收藏 + 全屏/复位。字体文件及 OFL 许可位于 `assets/fonts/`。
+- 界面：纯 HTML / CSS / Canvas / WebGL，无运行时框架；业务脚本由 esbuild 打包成经典 IIFE `assets/app.bundle.js`；`styles.css` / `skins.css` 中的 2D 机身 DOM 保留但永久隐藏，仅作为数据源与无障碍文本；用户可见界面是 3D 机身 + 顶栏皮肤/睡眠/收藏 + 全屏/复位。字体文件及 OFL 许可位于 `assets/fonts/`。
 - 城市地标背景：`assets/stage.js` 的 `#stageSky` 在 `drawSkyline` 之上、`drawFog` 之下调用 `window.StageLandmarks.draw(ctx, city, style, view)`；配色由舞台当前昼夜/天气调色板统一注入，20 城全部手绘矢量，无外部图片。
 
 ## 3D 机身（8 套年代整机）
@@ -78,7 +78,8 @@
 | `alu` | `alu-2014` | 阳极铝一体机、雾白织物喇叭面、黑玻璃 OLED、滚花银旋钮 |
 | `prism` | `prism-2024` | 透明 PC 方机、黑 PCB、黄铜线圈与螺丝、橙色排线与裸露单元 |
 
-- 运行时：`assets/radio3d.js`（经典脚本，无构建）在页面加载后自动进入 3D，按当前 `html[data-skin]` 加载对应 `assets/models/<file>.glb.js`，按文件缓存；换肤只加载目标模型。`index.html` 的 importmap 指向 npmmirror 阿里云源 `https://registry.npmmirror.com/three/0.169.0/files/`。
+- 运行时：`assets/app.bundle.js` 是 esbuild 打包出的经典 IIFE（target es2017），由 `index.html` 以 `<script defer>` 加载，不再使用 importmap / ES module；页面加载后自动进入 3D，按当前 `html[data-skin]` 加载对应 `assets/models/<file>.glb.js`，按文件缓存；换肤只加载目标模型。Three.js 走 npmmirror 上 **0.160.0** 的 UMD `three.min.js`（最后一个提供 `three.min.js` 的版本），GLTFLoader 从 npm 的 `three@0.160.0` 打进 bundle 并复用 `window.THREE`；hls.js 走 CDN UMD。
+
 - 视图与相机：`#radio3d` 以 `position: fixed; inset: 0; height: 100dvh` 覆盖整个视口，「全屏」按钮再调用原生 Fullscreen API；相机由 `orbitFit(az, pol)` 按当前模型的实际包围盒与顶点逐角度求最小安全距离（横向 / 纵向分别留 7% / 12% 边距），任意机型、角度和俯仰下整机始终完整入镜。极角限制 `[1.05, 1.5]`，缩放 `[0.68, 1.85]`，拖拽时 `az/pol` 同步写入当前值与目标值（跟手无滞后、无自动晃动）。
 - 交互拾取：所有 `knob_*` 网格组成调频旋钮（`knob_pointer` 绕 `knob_rose` 中心旋转），`switch_plate / switch_well / switch_lever` 为电源开关；控件屏幕坐标由模型投影实时计算，不写死位置。拾取对当前模型全部 mesh 做射线检测，只认第一个命中且必须是开关/旋钮，因此侧面与背面被机身挡住时不会误触。旋钮按投影圆心计算角度增量，拖动时 `NightRadio.tunePreview()` 实时换台并转动指针，松手 `tuneCommit()` 吸附电台；开关、空格调用 `NightRadio.togglePower()`。
 - 状态联动：`syncPower()` 以 `#soundButton[data-state="on"]` 为准（仅 `on` 才算开机，`error` 时开关回落），按每台模型配置同步拨杆位移、杆与信号柱的自发光；`tick` 每帧同步一次，开关与切台自动开机时拨杆、信号柱立即响应。`window.Radio3D.getState()` 返回当前 `skin / targetSkin / model / leverX / signalEmissive / pointerRot / vibe / speakerParts / speakerScale / speakerZ / bodyY / bodyZ / view` 等状态，`locate()` 返回当前旋钮、开关的屏幕坐标。
@@ -100,4 +101,14 @@ node tools/pack-model.mjs alu-2014
 
 ## 部署
 
-线上运行于 ECS `fund-ecs` 的 `/var/www/radio`，由 Nginx `/etc/nginx/conf.d/radio.conf` 提供 `https://radio.impyc.cn` 静态服务（80 端口 301 到 HTTPS）；证书 `/etc/nginx/certs/radio-impyc.crt|.key` 由 acme.sh 的 `dns_ali` 自动续期。发布时只同步运行文件 `index.html`、`app.js`、`styles.css`、`skins.css` 与整个 `assets/`（含 `radio3d.js`、字体、`assets/models/*.glb.js`），无需上传 `models/`、`work/`、`tools/`。
+线上运行于 ECS `fund-ecs` 的 `/var/www/radio`，由 Nginx `/etc/nginx/conf.d/radio.conf` 提供 `https://radio.impyc.cn` 静态服务（80 端口 301 到 HTTPS）；证书 `/etc/nginx/certs/radio-impyc.crt|.key` 由 acme.sh 的 `dns_ali` 自动续期。发布时只同步运行文件 `index.html`、`app.js`、`styles.css`、`skins.css` 与整个 `assets/`（含 `app.bundle.js`、`radio3d.js`、字体、`assets/models/*.glb.js`），无需上传 `models/`、`work/`、`tools/`、`node_modules/`；改源文件后先 `npm run build` 再提交/发布。
+
+## 构建
+
+```powershell
+npm install
+npm run build   # src/main.js → assets/app.bundle.js（esbuild，target es2017、minify）
+npm run watch   # 可选：监听重建
+```
+
+- 业务源码位于 `app.js`、`assets/radio3d.js`、`assets/stage.js`、`assets/landmarks.js`；入口 `src/main.js`，`src/gltf-bridge.js` 暴露 `window.__RADIO_GLTFLoader`，`tools/build.mjs` 负责打包与 `three` → `window.THREE` 桥接。改源文件后必须重跑 `npm run build` 并提交 `assets/app.bundle.js`（`index.html` 只加载该 bundle，不再直接加载 `radio3d.js` 等源文件）。

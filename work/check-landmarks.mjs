@@ -107,6 +107,8 @@ try {
         city: stage.city,
         prev: stage.cityPrev,
         mix: stage.cityMix,
+        horizon: stage.horizon,
+        landmarkBase: stage.landmarkBase,
         sceneCity: scene.city,
         sceneCityEn: scene.cityEn,
         selectorCity: document.getElementById("cityName").textContent,
@@ -130,6 +132,7 @@ try {
     await sleep(950);
     const st = await readState();
     expect(`${city}: city follows station`, st.city === city && st.sceneCity === city && st.selectorCity === city && st.mix === 1 && st.prev === null, JSON.stringify({ city, stage: st.city, scene: st.sceneCity, selector: st.selectorCity, mix: st.mix, prev: st.prev }));
+    expect(`${city}: landmarks share the stage horizon`, Math.abs(st.horizon - st.landmarkBase) < 0.01, JSON.stringify({ horizon: st.horizon, landmarkBase: st.landmarkBase }));
     fingerprints.set(city, `${st.left}:${st.right}`);
     if (SHOTS.has(city)) {
       const image = await tab.call("Page.captureScreenshot", { format: "png" });
@@ -159,6 +162,7 @@ try {
   await sleep(700);
   const mobile = await readState();
   expect("mobile shows the station city landmarks", mobile.city === "杭州" && mobile.sceneCity === "杭州" && mobile.mix === 1, JSON.stringify({ city: mobile.city, sceneCity: mobile.sceneCity, mix: mobile.mix }));
+  expect("mobile landmarks share the mobile horizon", Math.abs(mobile.horizon - mobile.landmarkBase) < 0.01 && Math.abs(mobile.horizon - 844 * 0.49) < 1, JSON.stringify({ horizon: mobile.horizon, landmarkBase: mobile.landmarkBase }));
   const shot = await tab.call("Page.captureScreenshot", { format: "png" });
   writeFileSync(path.resolve(import.meta.dirname, "3d", "landmark-hangzhou-night-mobile.png"), Buffer.from(shot.data, "base64"));
 

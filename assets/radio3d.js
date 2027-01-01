@@ -1,6 +1,5 @@
 let THREE = null;
 let GLTFLoader = null;
-let RoomEnvironment = null;
 let TARGET = null;
 let FIT_POINTS = [];
 
@@ -31,6 +30,30 @@ const SPEAKER_MOTION = {
 };
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+// 机顶溅水：取机身最高一层的水平轮廓（排除天线/提手等外凸件），
+// 在模型局部坐标里存 XZ 凸包，每帧投影成屏幕多边形，避免按包围盒水平顶线落水导致悬空。
+const ROOF_SKIP = /^(antenna_|handle_|spire_|wheel_|legs|feet($|_)|foot_|top_bar_)/i;
+
+function convexHull2D(points) {
+  if (!points || points.length <= 2) return points ? points.slice() : [];
+  const sorted = points.slice().sort((a, b) => (a.x - b.x) || (a.y - b.y));
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lower = [];
+  for (const point of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], point) <= 0) lower.pop();
+    lower.push(point);
+  }
+  const upper = [];
+  for (let i = sorted.length - 1; i >= 0; i -= 1) {
+    const point = sorted[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], point) <= 0) upper.pop();
+    upper.push(point);
+  }
+  lower.pop();
+  upper.pop();
+  return lower.concat(upper);
+}
 
 // ---------- 铭牌配色 ----------
 const PLATE = {
@@ -329,14 +352,9 @@ const FEEL = {
 const modelScripts = new Map();
 
 async function loadThree() {
-  const [three, loader, environment] = await Promise.all([
-    import("three"),
-    import("three/addons/loaders/GLTFLoader.js"),
-    import("three/addons/environments/RoomEnvironment.js")
-  ]);
-  THREE = three;
-  GLTFLoader = loader.GLTFLoader;
-  RoomEnvironment = environment.RoomEnvironment;
+  if (!window.THREE || !window.__RADIO_GLTFLoader) throw new Error("3D 引擎资源未加载");
+  THREE = window.THREE;
+  GLTFLoader = window.__RADIO_GLTFLoader;
 }
 
 function loadModelData(cfg) {
@@ -1819,6 +1837,7 @@ function boot() {
     blob: null,
     floor: null,
     bodyBounds: null,
+    roofHull: null,
     cfg: null,
     hoverAt: 0
   };
@@ -1849,7 +1868,8 @@ function boot() {
     nightDirty: false,
     nightDrawnAt: 0,
     weatherLight: { wet: 0, cool: 0, keyI: 0, fillI: 0, rimI: 0, hemiI: 0, flash: 0, exposure: 1.06 },
-    metrics: null
+    metrics: null,
+    roof: null
   };
   let lightTint = null;
   let lightMix = null;
@@ -2071,6 +2091,7 @@ function boot() {
     live.nightDirty = false;
     live.nightDrawnAt = 0;
     live.metrics = null;
+    live.roof = null;
     live.weatherLight.wet = 0;
     live.weatherLight.cool = 0;
     live.weatherLight.keyI = 0;
@@ -2142,6 +2163,7 @@ function boot() {
     refs.speakerParts = [];
     refs.speakerMotion = null;
     refs.bodyBounds = null;
+    refs.roofHull = null;
     refs.cfg = null;
     state.powerKey = "";
     state.powerOn = false;
@@ -2580,6 +2602,45 @@ function boot() {
     const center = bounds.getCenter(new THREE.Vector3());
     const size = bounds.getSize(new THREE.Vector3());
     refs.bodyBounds = { min: bounds.min.clone(), max: bounds.max.clone() };
+    // 机顶轮廓：先避开天线/提手/脚等外凸件找到机身上沿，再对最高一层顶点求 XZ 凸包。
+    // 每帧只投影几十个轮廓点，得到真正的屋顶投影多边形给机顶溅水定位。
+    refs.roofHull = null;
+    model.updateMatrixWorld(true);
+    const roofVec = new THREE.Vector3();
+    let roofMaxY = -Infinity;
+    let roofMinY = Infinity;
+    model.traverse((object) => {
+      if (!object.isMesh || ROOF_SKIP.test(object.name || "")) return;
+      const position = object.geometry?.getAttribute?.("position");
+      if (!position) return;
+      const step = Math.max(1, Math.ceil(position.count / 1200));
+      for (let i = 0; i < position.count; i += step) {
+        roofVec.fromBufferAttribute(position, i).applyMatrix4(object.matrixWorld);
+        if (roofVec.y > roofMaxY) roofMaxY = roofVec.y;
+        if (roofVec.y < roofMinY) roofMinY = roofVec.y;
+      }
+    });
+    if (Number.isFinite(roofMaxY) && Number.isFinite(roofMinY)) {
+      const roofMargin = Math.max(0.004, (roofMaxY - roofMinY) * 0.045);
+      const invModel = new THREE.Matrix4().copy(model.matrixWorld).invert();
+      const roofPoints = [];
+      model.traverse((object) => {
+        if (!object.isMesh || ROOF_SKIP.test(object.name || "")) return;
+        const position = object.geometry?.getAttribute?.("position");
+        if (!position) return;
+        const step = Math.max(1, Math.ceil(position.count / 900));
+        for (let i = 0; i < position.count; i += step) {
+          roofVec.fromBufferAttribute(position, i).applyMatrix4(object.matrixWorld);
+          if (roofVec.y < roofMaxY - roofMargin) continue;
+          const local = roofVec.clone().applyMatrix4(invModel);
+          roofPoints.push({ x: local.x, y: local.z, ly: local.y });
+        }
+      });
+      const roof2d = convexHull2D(roofPoints);
+      if (roof2d.length >= 3) {
+        refs.roofHull = roof2d.map((point) => ({ x: point.x, y: point.ly, z: point.y }));
+      }
+    }
     TARGET = center.clone();
     FIT_POINTS = [];
     const stride = Math.max(1, Math.ceil(totalVerts / 1400));
@@ -2653,6 +2714,22 @@ function boot() {
     floor.receiveShadow = true;
     scene.add(floor);
     refs.floor = floor;
+
+    // Three r160 没有 scene.environmentIntensity（r163 才加入），把全局 0.68 折算进各材质的 envMapIntensity
+    if (!("environmentIntensity" in scene)) {
+      const seen = new Set();
+      scene.traverse((object) => {
+        if (!object.isMesh) return;
+        const list = Array.isArray(object.material) ? object.material : [object.material];
+        for (const mat of list) {
+          if (!mat || seen.has(mat) || !("envMapIntensity" in mat)) continue;
+          seen.add(mat);
+          const base = Number.isFinite(mat.envMapIntensity) ? mat.envMapIntensity : 1;
+          mat.envMapIntensity = base * refs.envBase;
+          mat.needsUpdate = true;
+        }
+      });
+    }
 
     raycaster = new THREE.Raycaster();
     pointerNdc = new THREE.Vector2();
@@ -2929,6 +3006,7 @@ function boot() {
 
   function updateScreenMetrics() {
     const bounds = refs.bodyBounds;
+    live.roof = null;
     if (!state.ready || !model || !camera || !bounds) {
       live.metrics = null;
       return;
@@ -2966,6 +3044,19 @@ function boot() {
       return;
     }
     live.metrics = { left: minX, top: minY, right: maxX, bottom: maxY, width: maxX - minX, height: maxY - minY };
+    if (refs.roofHull && refs.roofHull.length >= 3) {
+      const roofPoints = [];
+      for (const point of refs.roofHull) {
+        metricsVec.set(point.x, point.y, point.z).applyMatrix4(model.matrixWorld).project(camera);
+        if (!Number.isFinite(metricsVec.x) || !Number.isFinite(metricsVec.y)) continue;
+        roofPoints.push({
+          x: (metricsVec.x * 0.5 + 0.5) * rect.width + (rect.left - viewRect.left),
+          y: (-metricsVec.y * 0.5 + 0.5) * rect.height + (rect.top - viewRect.top)
+        });
+      }
+      const roof2d = convexHull2D(roofPoints);
+      if (roof2d.length >= 3) live.roof = roof2d;
+    }
   }
 
   function applyAppearance() {
@@ -3382,7 +3473,10 @@ function boot() {
     show,
     resetView,
     getScreenMetrics() {
-      return live.metrics ? { ...live.metrics } : null;
+      if (!live.metrics) return null;
+      const metrics = { ...live.metrics };
+      metrics.roof = live.roof ? live.roof.map((point) => ({ x: point.x, y: point.y })) : null;
+      return metrics;
     },
     locate() {
       if (!state.ready || !refs.knobWorld || !refs.switchWorld) return null;
@@ -3432,7 +3526,7 @@ function boot() {
         powerElapsed: state.powerElapsed,
         warmup: refs.feel?.warmup ?? 0,
         warmupStyle: refs.feel?.warmupStyle ?? "led",
-        envIntensity: scene && "environmentIntensity" in scene ? scene.environmentIntensity : 0,
+        envIntensity: scene ? ("environmentIntensity" in scene ? scene.environmentIntensity : refs.envBase) : 0,
         pixelRatio: Number(state.pixelRatio.toFixed(2)),
         ratioCap: Number(state.ratioCap.toFixed(2)),
         shadowSize: state.shadowSize,
