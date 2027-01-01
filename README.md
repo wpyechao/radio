@@ -1,6 +1,6 @@
 # 全球深夜电台
 
-一张页面就是一台摆在深夜里的短波收音机：27 路真实电台、当地月相与实时天气、短波噪点与雨夜氛围。页面直接呈现全屏 3D 机身，8 套不同年代的整机皮肤从 1926 换到 2024——换的是结构、材质与部件造型，拧旋钮收台这件事始终不变。
+一张页面就是一台摆在深夜里的短波收音机：27 路真实电台、20 座城市的本地地标天际线、当地月相与实时天气、短波噪点与雨夜氛围。页面直接呈现全屏 3D 机身，8 套不同年代的整机皮肤从 1926 换到 2024——换的是结构、材质与部件造型，拧旋钮收台这件事始终不变。
 
 线上地址：<https://radio.impyc.cn/>。也可直接打开 `index.html`，或放进任意静态站点根目录；无需构建。
 
@@ -14,6 +14,7 @@
 - 3D 控件有整机遮挡判定：只有视野里真正露出的旋钮与开关才能 hover / 点击，从侧面或背面看时机身挡住的控件不会响应，不会隔着机壳误触。
 - 开关机与拧旋钮带有 Web Audio 合成的拟物音效：拨杆咔哒、棘轮走齿与到位吸附声（不依赖外部音频文件，增益对齐电台 BGM 并带软限幅）；开机先响拨杆声，约 150ms 后才接入并播放电台，延迟内关机不会漏出声音。电台真正播放时，3D 机身随节拍做很轻的上下弹动，8 套机身的可见喇叭组（含中心圆环、防尘帽、玫瑰窗、双霓虹外圈等圆形部件）都会整体做 1.6%–2.0% 的呼吸缩放并同步前移（gothic/alu 因铭牌紧贴只缩放、不前推，其余最多前推 1.8mm）；停播平滑回位（没有高频抖动、不穿模）。
 - 转到当地正在下雨的台，观测窗、指针、机身冷光会一起转蓝。
+- 切到不同城市的电台，背景里会叠化出当地地标建筑群（如北京天坛与央视总部、上海东方明珠与陆家嘴三件套、杭州雷峰塔与断桥、巴黎埃菲尔铁塔与凯旋门、纽约帝国大厦与克莱斯勒大厦等），并随昼夜与雨雪雾天气自动调色、加轮廓光与窗灯；桌面与手机竖屏分别构图。
 - 左上角年代按钮展开换肤面板：点选或方向键切换，`Esc` / 点外部收起，选择会记住。`?skin=gothic|golden|seafoam|space|neon|clear|alu|prism` 可直接打开指定皮肤；旧 `?model=` 别名仍兼容。换肤会实时替换成另一台年代整机，不重建渲染器。
 
 ## 8 套年代整机
@@ -49,6 +50,8 @@
 
 其余 14 路覆盖雷克雅未克、伦敦、巴黎、拉各斯、开普敦、孟买、湘南、悉尼、奥克兰、檀香山、洛杉矶、纽约、圣保罗、布宜诺斯艾利斯。
 
+以上 20 座城市各有一套当地地标矢量插画（`assets/landmarks.js`），与电台城市字段联动，切台时 0.55 秒交叉叠化，随机楼群仍作为远景衬底。
+
 刻度盘 3–12 MHz 上 27 路电台从 `FREQ_START = 3.45` 等距排到 `FREQ_END = 11.85`，`FREQ_STEP` 按台数动态计算；再加台只需追加 `RAW_STATIONS`（新城市补进 `CITY_GROUP_ORDER`，不补则排末尾），无需手调步长。
 
 ## 数据与实现
@@ -58,6 +61,7 @@
 - 当地时间：`Intl.DateTimeFormat` 按台站 IANA 时区实时刷新。
 - 声音：MP3 / AAC 直连；HLS 台站由 npmmirror 上的 `hls.js@1.7.5`（`https://registry.npmmirror.com/hls.js/1.7.5/files/dist/hls.min.js`，Apache-2.0）接入；调台间隙播放 Web Audio 合成的短波静电与雨声；旋钮棘轮、到位声与开关机拨杆声同样由 Web Audio 实时合成。
 - 界面：纯 HTML / CSS / Canvas / WebGL，无框架、无构建；`styles.css` / `skins.css` 中的 2D 机身 DOM 保留但永久隐藏，仅作为数据源与无障碍文本；用户可见界面是 3D 机身 + 顶栏皮肤/睡眠/收藏 + 全屏/复位。字体文件及 OFL 许可位于 `assets/fonts/`。
+- 城市地标背景：`assets/stage.js` 的 `#stageSky` 在 `drawSkyline` 之上、`drawFog` 之下调用 `window.StageLandmarks.draw(ctx, city, style, view)`；配色由舞台当前昼夜/天气调色板统一注入，20 城全部手绘矢量，无外部图片。
 
 ## 3D 机身（8 套年代整机）
 
@@ -90,7 +94,7 @@ node tools/pack-model.mjs alu-2014
 ```
 
 - 模型几何审计：`node work/audit-models.mjs`，检查 8 台 GLB 的越界、旋钮/刻度盘/观测窗/铭牌/标签间距、标签遮挡与对位，以及每套 `SPEAKER_MOTION` 活动组在最大播放幅度下是否越出喇叭舱、是否穿到铭牌等前置固定件前面、中心圆形部件是否全部纳入活动组；改任何 `.sculta`、增删部件或调 `SPEAKER_MOTION` 后必须全绿。
-- 回归：`node work/shot-3d.mjs` 输出 8 台 3D 截图到 `work/3d/<skin>.png`；`node work/check-3d.mjs`（默认即 3D、无 2D 入口、8 套桌面+移动端）、`node work/check-file.mjs`（`file://`）覆盖交互、全屏与移动端；`node work/check-favorites.mjs` 覆盖收藏/换台键/音效/3D 旋钮棘轮；`node work/check-playback.mjs` 覆盖开机延迟、3D 左右键切台、金机实际播放弹动，以及其余 7 套喇叭组件的脉冲/停播回位；`node work/check-skins.mjs`、`node work/check-input.mjs`、`node work/measure.mjs golden` 分别覆盖皮肤面板与 3D 模型跟随、3D 旋钮拖拽、3D 移动端视口适配。
+- 回归：`node work/shot-3d.mjs` 输出 8 台 3D 截图到 `work/3d/<skin>.png`；`node work/check-3d.mjs`（默认即 3D、无 2D 入口、8 套桌面+移动端）、`node work/check-file.mjs`（`file://`）覆盖交互、全屏与移动端；`node work/check-landmarks.mjs` 覆盖 20 城地标注册、切城叠化中间态、20 城像素指纹差异与手机端构图；`node work/check-favorites.mjs` 覆盖收藏/换台键/音效/3D 旋钮棘轮；`node work/check-playback.mjs` 覆盖开机延迟、3D 左右键切台、金机实际播放弹动，以及其余 7 套喇叭组件的脉冲/停播回位；`node work/check-skins.mjs`、`node work/check-input.mjs`、`node work/measure.mjs golden` 分别覆盖皮肤面板与 3D 模型跟随、3D 旋钮拖拽、3D 移动端视口适配。
 
 公开网络流由第三方提供，部分源站首字节较慢；若某路临时断流，电源开关会变为「重试」状态。
 

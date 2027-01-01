@@ -39,6 +39,9 @@
   let moonName = "";
   let moonIllumination = 82;
   let accent = [255, 180, 94];
+  let cityKey = "";
+  let prevCityKey = "";
+  let cityMix = 1;
 
   function mulberry32(seed) {
     let value = seed >>> 0;
@@ -465,6 +468,54 @@
     ctx.restore();
   }
 
+  function landmarkStyle(day, rain, snow, stops) {
+    const baseCol = mix([5, 8, 14], [24, 38, 54], day * 0.85);
+    const ink = mix(baseCol, [72, 84, 96], clamp(cur.fog * 0.6 + snow * 0.12, 0, 0.72));
+    return {
+      day,
+      rain,
+      fog: cur.fog,
+      cloudA: cur.cloud,
+      lit: (1 - day * 0.86) * (1 - clamp(cur.fog * 0.7, 0, 0.8)) * (1 - clamp(cur.cloud * 0.25 + rain * 0.1, 0, 0.4)),
+      snowMix: clamp(snow / 0.62, 0, 1),
+      snow: [228, 239, 250],
+      ink,
+      ink2: mix(ink, mix([46, 60, 78], [116, 132, 146], day), 0.55),
+      far: mix(stops[2], stops[3], 0.45),
+      rim: mix([168, 190, 220], [240, 226, 204], day * 0.7),
+      warm: [255, 196, 118],
+      cool: [158, 206, 242],
+      hot: [255, 110, 88],
+      groundFog: mix(stops[3], [176, 190, 202], clamp(cur.fog, 0, 1))
+    };
+  }
+
+  function drawLandmarks(day, rain, snow, stops) {
+    const api = window.StageLandmarks;
+    if (!api || !cityKey) return;
+    const narrow = width <= 720;
+    const view = {
+      w: width,
+      h: height,
+      baseY: narrow ? height * 0.49 : horizonY,
+      s: narrow ? clamp(height / 800, 0.98, 1.42) : clamp(height / 830, 0.9, 1.3),
+      leftX: width * (narrow ? 0.105 : 0.08),
+      rightX: width * (narrow ? 0.895 : 0.92),
+      time: animTime
+    };
+    const style = landmarkStyle(day, rain, snow, stops);
+    const t = cityMix * cityMix * (3 - 2 * cityMix);
+    ctx.save();
+    if (prevCityKey && t < 1) {
+      ctx.globalAlpha = 1 - t;
+      api.draw(ctx, prevCityKey, style, view);
+    }
+    ctx.globalAlpha = prevCityKey ? t : 1;
+    api.draw(ctx, cityKey, style, view);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
   function drawFog(fogAmount, day) {
     if (fogAmount <= 0.01) return;
     const color = mix([132, 148, 164], [226, 232, 236], day);
@@ -654,6 +705,7 @@
     ctx.fillStyle = css(mix(stops[3], [0, 0, 0], 0.15), 0.55);
     ctx.fillRect(0, horizonY, width, 1.5);
     drawSkyline(day, rain, snow);
+    drawLandmarks(day, rain, snow, stops);
     drawFog(fog, day);
     if (rain > 0.01) {
       drawRain(rain, storm, day);
@@ -893,6 +945,10 @@
     lastFrame = now;
     const still = reduced();
     if (!still) animTime += dt;
+    if (cityMix < 1) {
+      cityMix = Math.min(1, cityMix + dt / 0.55);
+      if (cityMix >= 1) prevCityKey = "";
+    }
     for (const key of FIELDS) {
       const diff = target[key] - cur[key];
       if (Math.abs(diff) > EPS) {
@@ -921,6 +977,17 @@
     const next = {};
     for (const key of FIELDS) next[key] = clamp(Number(mood[key]) || 0, 0, 1);
     target = next;
+    const nextCity = typeof mood.city === "string" ? mood.city : "";
+    if (!started) {
+      cityKey = nextCity;
+      prevCityKey = "";
+      cityMix = 1;
+    } else if (nextCity && nextCity !== cityKey) {
+      prevCityKey = cityKey;
+      cityKey = nextCity;
+      cityMix = reduced() ? 1 : 0;
+      if (reduced()) prevCityKey = "";
+    }
     if (typeof mood.kind === "string") kind = mood.kind;
     if (typeof mood.moonName === "string") moonName = mood.moonName;
     if (Number.isFinite(Number(mood.moonIllumination))) moonIllumination = clamp(Number(mood.moonIllumination), 0, 100);
@@ -931,7 +998,7 @@
       resize();
       draw();
     }
-    if (settled() && reduced()) {
+    if (settled() && cityMix >= 1 && reduced()) {
       draw();
       return;
     }
@@ -946,6 +1013,9 @@
       current: Object.fromEntries(FIELDS.map((key) => [key, round(cur[key])])),
       target: Object.fromEntries(FIELDS.map((key) => [key, round(target[key])])),
       settled: settled(),
+      city: cityKey,
+      cityPrev: prevCityKey || null,
+      cityMix: round(cityMix),
       accent: accent.map(Math.round),
       flash: round(getFlash()),
       front: { ...frontStats, fx: Boolean(fx) }

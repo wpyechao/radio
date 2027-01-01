@@ -2505,6 +2505,8 @@
     state.currentRain = rainPresence;
     state.scene = {
       ...mood,
+      city: station.city,
+      cityEn: station.cityEn,
       moonName: state.moon.name,
       moonIllumination: state.moon.illumination
     };
